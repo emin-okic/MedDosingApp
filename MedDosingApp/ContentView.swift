@@ -445,7 +445,7 @@ struct ContentView: View {
                     }
                 }
 
-                VStack(alignment: .leading, spacing: 5) {
+                VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 6) {
                         Text(progressCardTitle)
                             .font(.headline.weight(.bold))
@@ -475,34 +475,27 @@ struct ContentView: View {
                         .font(.caption)
                         .foregroundStyle(.mint)
                         .lineLimit(2)
-
-                    HStack(spacing: 4) {
-                        Text("View streaks & multi-day history")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(.white.opacity(0.7))
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 9, weight: .bold))
-                            .foregroundStyle(.white.opacity(0.6))
-                    }
-                    .padding(.top, 2)
                 }
 
                 Spacer(minLength: 0)
 
                 Image(systemName: "chevron.right")
-                    .font(.body.weight(.bold))
-                    .foregroundStyle(.mint)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.4))
                     .padding(.trailing, 2)
             }
-            .padding(18)
+            .contentShape(Rectangle())
+            .padding(20)
             .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 24, style: .continuous)
                     .stroke(.white.opacity(0.12), lineWidth: 1)
             )
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("\(progressCardTitle), \(adherencePercentage)% completed. Tap to view streaks and multi-day history.")
+        .buttonStyle(CardPressButtonStyle())
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(progressCardTitle), \(adherencePercentage)% completed")
+        .accessibilityHint("Double tap to view stats and multi-day history")
     }
 
     private var progressCardTitle: String {
@@ -2073,6 +2066,15 @@ enum MedicationStore {
     static func save<T: Encodable>(_ value: T, key: String) {
         guard let data = try? JSONEncoder().encode(value) else { return }
         UserDefaults.standard.set(data, forKey: key)
+    }
+}
+
+struct CardPressButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.985 : 1.0)
+            .opacity(configuration.isPressed ? 0.85 : 1.0)
+            .animation(.easeInOut(duration: 0.15), value: configuration.isPressed)
     }
 }
 
