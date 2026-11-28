@@ -18,6 +18,8 @@ struct ContentView: View {
     @State private var selectedDate: Date = Calendar.current.startOfDay(for: .now)
     @State private var isShowingMonthPicker = false
     @State private var isShowingAdherenceHistory = false
+    @State private var isShowingInsurancePlans = false
+    @State private var activeInsurancePlan: InsurancePlan? = InsurancePlanStore.getActivePlan()
 
     private var selectedDayDoses: [ScheduledDose] {
         let weekday = Weekday.from(date: selectedDate)
@@ -106,6 +108,7 @@ struct ContentView: View {
                     monthlyAdherenceBanner
                     progressCard
                     scheduleSection
+                    insurancePlansCard
                 }
                 .padding(.horizontal, 20)
                 .padding(.vertical, 16)
@@ -150,6 +153,16 @@ struct ContentView: View {
                 doseLogs: $doseLogs
             )
             .preferredColorScheme(.dark)
+        }
+        .sheet(isPresented: $isShowingInsurancePlans) {
+            InsurancePlansManagementView(medications: $medications)
+                .preferredColorScheme(.dark)
+                .onDisappear {
+                    activeInsurancePlan = InsurancePlanStore.getActivePlan()
+                }
+        }
+        .onAppear {
+            activeInsurancePlan = InsurancePlanStore.getActivePlan()
         }
     }
 
@@ -572,6 +585,124 @@ struct ContentView: View {
         } else {
             return "\(selectedDate.formatted(.dateTime.month(.abbreviated).day())) Schedule"
         }
+    }
+
+    private var insurancePlansCard: some View {
+        Button {
+            isShowingInsurancePlans = true
+        } label: {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 12) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(Color.mint.opacity(0.15))
+                            .frame(width: 44, height: 44)
+                        
+                        Image(systemName: "shield.checkered")
+                            .font(.system(size: 20, weight: .semibold))
+                            .foregroundStyle(Color.mint)
+                    }
+                    
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 6) {
+                            Text("Insurance & Copays")
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(.mint)
+                                .textCase(.uppercase)
+                                .tracking(0.8)
+                            
+                            if let plan = activeInsurancePlan {
+                                Text(plan.metalLevel)
+                                    .font(.system(size: 9, weight: .bold))
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(Color.mint.opacity(0.2), in: Capsule())
+                                    .foregroundStyle(.mint)
+                            }
+                        }
+                        
+                        if let plan = activeInsurancePlan {
+                            Text(plan.planName)
+                                .font(.headline.weight(.bold))
+                                .foregroundStyle(.white)
+                                .lineLimit(1)
+                        } else {
+                            Text("Manage Insurance Plans")
+                                .font(.headline.weight(.bold))
+                                .foregroundStyle(.white)
+                        }
+                    }
+                    
+                    Spacer(minLength: 0)
+                    
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.4))
+                }
+                
+                if let plan = activeInsurancePlan {
+                    HStack(spacing: 8) {
+                        HStack(spacing: 4) {
+                            Image(systemName: "checkmark.seal.fill")
+                                .font(.system(size: 10))
+                            Text("$0 ACA Protected")
+                                .font(.system(size: 11, weight: .semibold))
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 5)
+                        .background(Color.mint.opacity(0.15), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .foregroundStyle(Color.mint)
+                        
+                        HStack(spacing: 4) {
+                            Text("Generic:")
+                                .font(.system(size: 10, weight: .medium))
+                                .foregroundStyle(.white.opacity(0.6))
+                            Text(plan.formattedGenericCopay)
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundStyle(.white)
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 5)
+                        .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        
+                        Spacer()
+                        
+                        Text(plan.insuranceName)
+                            .font(.caption2)
+                            .foregroundStyle(.white.opacity(0.5))
+                            .lineLimit(1)
+                    }
+                } else {
+                    HStack(spacing: 8) {
+                        HStack(spacing: 4) {
+                            Image(systemName: "sparkles")
+                                .font(.system(size: 10))
+                            Text("Auto-Sync Pricing")
+                                .font(.system(size: 11, weight: .semibold))
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 5)
+                        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .foregroundStyle(.white.opacity(0.8))
+                        
+                        Text("Connect insurance to auto-sync copays")
+                            .font(.caption2)
+                            .foregroundStyle(.white.opacity(0.5))
+                            .lineLimit(1)
+                    }
+                }
+            }
+            .contentShape(Rectangle())
+            .padding(18)
+            .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .stroke(.white.opacity(0.12), lineWidth: 1)
+            )
+        }
+        .buttonStyle(CardPressButtonStyle())
+        .accessibilityLabel(activeInsurancePlan != nil ? "Insurance plan: \(activeInsurancePlan!.planName)" : "Manage insurance plans")
+        .accessibilityHint("Double tap to open insurance plans management")
     }
 
     private func doseRow(_ dose: ScheduledDose) -> some View {
