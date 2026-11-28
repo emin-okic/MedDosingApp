@@ -17,6 +17,7 @@ struct ContentView: View {
     @State private var isShowingMedicationsList = false
     @State private var selectedDate: Date = Calendar.current.startOfDay(for: .now)
     @State private var isShowingMonthPicker = false
+    @State private var isShowingAdherenceHistory = false
 
     private var selectedDayDoses: [ScheduledDose] {
         let weekday = Weekday.from(date: selectedDate)
@@ -140,6 +141,13 @@ struct ContentView: View {
                 selectedDate: $selectedDate,
                 doseLogs: doseLogs,
                 medications: medications
+            )
+            .preferredColorScheme(.dark)
+        }
+        .sheet(isPresented: $isShowingAdherenceHistory) {
+            AdherenceHistorySheet(
+                medications: $medications,
+                doseLogs: $doseLogs
             )
             .preferredColorScheme(.dark)
         }
@@ -408,54 +416,93 @@ struct ContentView: View {
     }
 
     private var progressCard: some View {
-        HStack(spacing: 20) {
-            ZStack {
-                Circle()
-                    .stroke(.white.opacity(0.12), lineWidth: 10)
-                    .frame(width: 82, height: 82)
+        Button {
+            isShowingAdherenceHistory = true
+        } label: {
+            HStack(spacing: 18) {
+                ZStack {
+                    Circle()
+                        .stroke(.white.opacity(0.12), lineWidth: 10)
+                        .frame(width: 82, height: 82)
 
-                Circle()
-                    .trim(from: 0, to: CGFloat(adherencePercentage) / 100)
-                    .stroke(
-                        Color.mint,
-                        style: StrokeStyle(lineWidth: 10, lineCap: .round)
-                    )
-                    .rotationEffect(.degrees(-90))
-                    .frame(width: 82, height: 82)
-                    .animation(.spring(response: 0.5, dampingFraction: 0.8), value: adherencePercentage)
+                    Circle()
+                        .trim(from: 0, to: CGFloat(adherencePercentage) / 100)
+                        .stroke(
+                            Color.mint,
+                            style: StrokeStyle(lineWidth: 10, lineCap: .round)
+                        )
+                        .rotationEffect(.degrees(-90))
+                        .frame(width: 82, height: 82)
+                        .animation(.spring(response: 0.5, dampingFraction: 0.8), value: adherencePercentage)
 
-                VStack(spacing: 0) {
-                    Text("\(adherencePercentage)%")
-                        .font(.headline.weight(.bold))
-                        .foregroundStyle(.white)
-                    Text("done")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.8))
+                    VStack(spacing: 0) {
+                        Text("\(adherencePercentage)%")
+                            .font(.headline.weight(.bold))
+                            .foregroundStyle(.white)
+                        Text("done")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.8))
+                    }
                 }
-            }
 
-            VStack(alignment: .leading, spacing: 6) {
-                Text(progressCardTitle)
-                    .font(.headline.weight(.bold))
-                    .foregroundStyle(.white)
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack(spacing: 6) {
+                        Text(progressCardTitle)
+                            .font(.headline.weight(.bold))
+                            .foregroundStyle(.white)
 
-                Text("\(takenForSelectedDateCount) of \(selectedDayDoses.count) doses logged")
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.white.opacity(0.9))
+                        let streak = AdherenceStreakCalculator.currentStreak(medications: medications, doseLogs: doseLogs)
+                        if streak > 0 {
+                            HStack(spacing: 3) {
+                                Image(systemName: "flame.fill")
+                                    .font(.system(size: 10, weight: .bold))
+                                Text("\(streak)d")
+                                    .font(.system(size: 10, weight: .heavy))
+                            }
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Color.orange.opacity(0.25), in: Capsule())
+                            .overlay(Capsule().stroke(Color.orange.opacity(0.5), lineWidth: 1))
+                            .foregroundStyle(.orange)
+                        }
+                    }
 
-                Text(progressEncouragement)
-                    .font(.caption)
+                    Text("\(takenForSelectedDateCount) of \(selectedDayDoses.count) doses logged")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.white.opacity(0.9))
+
+                    Text(progressEncouragement)
+                        .font(.caption)
+                        .foregroundStyle(.mint)
+                        .lineLimit(2)
+
+                    HStack(spacing: 4) {
+                        Text("View streaks & multi-day history")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.7))
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(.white.opacity(0.6))
+                    }
+                    .padding(.top, 2)
+                }
+
+                Spacer(minLength: 0)
+
+                Image(systemName: "chevron.right")
+                    .font(.body.weight(.bold))
                     .foregroundStyle(.mint)
+                    .padding(.trailing, 2)
             }
-
-            Spacer(minLength: 0)
+            .padding(18)
+            .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .stroke(.white.opacity(0.12), lineWidth: 1)
+            )
         }
-        .padding(20)
-        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .stroke(.white.opacity(0.12), lineWidth: 1)
-        )
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(progressCardTitle), \(adherencePercentage)% completed. Tap to view streaks and multi-day history.")
     }
 
     private var progressCardTitle: String {
