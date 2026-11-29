@@ -18,6 +18,8 @@ struct ContentView: View {
     @State private var selectedDate: Date = Calendar.current.startOfDay(for: .now)
     @State private var isShowingMonthPicker = false
     @State private var isShowingAdherenceHistory = false
+    @State private var isShowingInsurancePlans = false
+    @State private var activeInsurancePlan: InsurancePlan? = InsurancePlanStore.getActivePlan()
 
     private var selectedDayDoses: [ScheduledDose] {
         let weekday = Weekday.from(date: selectedDate)
@@ -106,6 +108,8 @@ struct ContentView: View {
                     monthlyAdherenceBanner
                     progressCard
                     scheduleSection
+                    medicationsManagementCard
+                    insurancePlansCard
                 }
                 .padding(.horizontal, 20)
                 .padding(.vertical, 16)
@@ -151,6 +155,16 @@ struct ContentView: View {
             )
             .preferredColorScheme(.dark)
         }
+        .sheet(isPresented: $isShowingInsurancePlans) {
+            InsurancePlansManagementView(medications: $medications)
+                .preferredColorScheme(.dark)
+                .onDisappear {
+                    activeInsurancePlan = InsurancePlanStore.getActivePlan()
+                }
+        }
+        .onAppear {
+            activeInsurancePlan = InsurancePlanStore.getActivePlan()
+        }
     }
 
     private var header: some View {
@@ -184,24 +198,6 @@ struct ContentView: View {
                             .foregroundStyle(.white.opacity(0.85))
                     }
                 }
-
-                Spacer()
-
-                Button {
-                    isShowingMedicationsList = true
-                } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: "pills.fill")
-                            .font(.subheadline)
-                        Text("Meds (\(medications.count))")
-                            .font(.subheadline.weight(.semibold))
-                    }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 9)
-                    .background(Color.mint, in: Capsule())
-                    .foregroundStyle(Color(red: 0.04, green: 0.08, blue: 0.12))
-                }
-                .accessibilityLabel("Manage medications, \(medications.count) active")
             }
 
             if !notificationStatus.isEmpty {
@@ -572,6 +568,190 @@ struct ContentView: View {
         } else {
             return "\(selectedDate.formatted(.dateTime.month(.abbreviated).day())) Schedule"
         }
+    }
+
+    private var insurancePlansCard: some View {
+        Button {
+            isShowingInsurancePlans = true
+        } label: {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 12) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(Color.mint.opacity(0.15))
+                            .frame(width: 44, height: 44)
+                        
+                        Image(systemName: "shield.checkered")
+                            .font(.system(size: 20, weight: .semibold))
+                            .foregroundStyle(Color.mint)
+                    }
+                    
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 6) {
+                            Text("Insurance & Copays")
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(.mint)
+                                .textCase(.uppercase)
+                                .tracking(0.8)
+                            
+                            if let plan = activeInsurancePlan {
+                                Text(plan.metalLevel)
+                                    .font(.system(size: 9, weight: .bold))
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(Color.mint.opacity(0.2), in: Capsule())
+                                    .foregroundStyle(.mint)
+                            }
+                        }
+                        
+                        if let plan = activeInsurancePlan {
+                            Text(plan.planName)
+                                .font(.headline.weight(.bold))
+                                .foregroundStyle(.white)
+                                .lineLimit(1)
+                        } else {
+                            Text("Manage Insurance Plans")
+                                .font(.headline.weight(.bold))
+                                .foregroundStyle(.white)
+                        }
+                    }
+                    
+                    Spacer(minLength: 0)
+                    
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.4))
+                }
+                
+                if let plan = activeInsurancePlan {
+                    HStack(spacing: 8) {
+                        HStack(spacing: 4) {
+                            Image(systemName: "checkmark.seal.fill")
+                                .font(.system(size: 10))
+                            Text("$0 ACA Protected")
+                                .font(.system(size: 11, weight: .semibold))
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 5)
+                        .background(Color.mint.opacity(0.15), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .foregroundStyle(Color.mint)
+                        
+                        HStack(spacing: 4) {
+                            Text("Generic:")
+                                .font(.system(size: 10, weight: .medium))
+                                .foregroundStyle(.white.opacity(0.6))
+                            Text(plan.formattedGenericCopay)
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundStyle(.white)
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 5)
+                        .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        
+                        Spacer()
+                        
+                        Text(plan.insuranceName)
+                            .font(.caption2)
+                            .foregroundStyle(.white.opacity(0.5))
+                            .lineLimit(1)
+                    }
+                } else {
+                    HStack(spacing: 8) {
+                        HStack(spacing: 4) {
+                            Image(systemName: "sparkles")
+                                .font(.system(size: 10))
+                            Text("Auto-Sync Pricing")
+                                .font(.system(size: 11, weight: .semibold))
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 5)
+                        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .foregroundStyle(.white.opacity(0.8))
+                        
+                        Text("Connect insurance to auto-sync copays")
+                            .font(.caption2)
+                            .foregroundStyle(.white.opacity(0.5))
+                            .lineLimit(1)
+                    }
+                }
+            }
+            .contentShape(Rectangle())
+            .padding(18)
+            .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .stroke(.white.opacity(0.12), lineWidth: 1)
+            )
+        }
+        .buttonStyle(CardPressButtonStyle())
+        .accessibilityLabel(activeInsurancePlan != nil ? "Insurance plan: \(activeInsurancePlan!.planName)" : "Manage insurance plans")
+        .accessibilityHint("Double tap to open insurance plans management")
+    }
+
+    private var medicationsManagementCard: some View {
+        Button {
+            isShowingMedicationsList = true
+        } label: {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 12) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(Color.mint.opacity(0.15))
+                            .frame(width: 44, height: 44)
+
+                        Image(systemName: "pills.fill")
+                            .font(.system(size: 20, weight: .semibold))
+                            .foregroundStyle(Color.mint)
+                    }
+
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Medication Schedule")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(.mint)
+                            .textCase(.uppercase)
+                            .tracking(0.8)
+
+                        Text("Manage Medications")
+                            .font(.headline.weight(.bold))
+                            .foregroundStyle(.white)
+                    }
+
+                    Spacer(minLength: 0)
+
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.4))
+                }
+
+                HStack(spacing: 8) {
+                    HStack(spacing: 4) {
+                        Image(systemName: medications.isEmpty ? "plus.circle.fill" : "checkmark.circle.fill")
+                            .font(.system(size: 10))
+                        Text(medications.isEmpty ? "Add your first medication" : "\(medications.count) active")
+                            .font(.system(size: 11, weight: .semibold))
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
+                    .background(Color.mint.opacity(0.15), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .foregroundStyle(Color.mint)
+
+                    Text(medications.isEmpty ? "Set reminders and your daily routine" : "Update reminders, schedules, and costs")
+                        .font(.caption2)
+                        .foregroundStyle(.white.opacity(0.5))
+                        .lineLimit(1)
+                }
+            }
+            .contentShape(Rectangle())
+            .padding(18)
+            .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .stroke(.white.opacity(0.12), lineWidth: 1)
+            )
+        }
+        .buttonStyle(CardPressButtonStyle())
+        .accessibilityLabel("Manage medications, \(medications.count) active")
+        .accessibilityHint("Double tap to open medication management")
     }
 
     private func doseRow(_ dose: ScheduledDose) -> some View {
@@ -1269,7 +1449,7 @@ private struct AddMedicationSheet: View {
                         // Name Editor with In-line predictive suggestions
                         MedicationNameEditor(name: $medicationName) { suggested in
                             medicationName = suggested.name
-                            monthlyCost = 0.0
+                            monthlyCost = suggested.estimatePrice(plan: InsurancePlanStore.getActivePlan()).copay
                         }
 
                         // Monthly Cost Editor (defaults to $0.00)
@@ -1457,7 +1637,7 @@ private struct MedicationEditorView: View {
                         // In-line predictive name editor
                         MedicationNameEditor(name: $name) { suggested in
                             name = suggested.name
-                            monthlyCost = 0.0
+                            monthlyCost = suggested.estimatePrice(plan: InsurancePlanStore.getActivePlan()).copay
                         }
 
                         // Monthly Cost Section (shows $0 default or ACA benefit)
@@ -1557,17 +1737,24 @@ private struct MedicationEditorHeader: View {
 
 private struct MedicationNameEditor: View {
     @Binding var name: String
-    var onSelectSuggestedMedication: ((ACAPreventiveMedication) -> Void)?
+    var onSelectSuggestedMedication: ((PrescriptionDrug) -> Void)?
 
     @State private var isShowingSuggestions = true
+    @State private var rxNormSuggestions: [PrescriptionDrug] = []
 
-    private var suggestions: [ACAPreventiveMedication] {
-        guard isShowingSuggestions else { return [] }
-        return ACAPreventiveDatabase.suggestions(for: name, limit: 4)
+    private var suggestions: [PrescriptionDrug] {
+        let query = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard isShowingSuggestions, !query.isEmpty else { return [] }
+        let localSuggestions = PrescriptionDrugDatabase.suggestions(for: query, limit: 3)
+        var uniqueSuggestions = localSuggestions
+        for drug in rxNormSuggestions where !uniqueSuggestions.contains(where: { $0.rxcui == drug.rxcui || $0.name.localizedCaseInsensitiveCompare(drug.name) == .orderedSame }) {
+            uniqueSuggestions.append(drug)
+        }
+        return Array(uniqueSuggestions.prefix(3))
     }
 
-    private var matchedACAMed: ACAPreventiveMedication? {
-        ACAPreventiveDatabase.findMatch(for: name)
+    private var matchedDrug: PrescriptionDrug? {
+        PrescriptionDrugDatabase.findMatch(for: name)
     }
 
     var body: some View {
@@ -1576,20 +1763,23 @@ private struct MedicationNameEditor: View {
                 .font(.headline.weight(.bold))
                 .foregroundStyle(.white)
 
-            TextField("e.g. Aspirin, Truvada, Descovy, Lovastatin", text: $name)
+            TextField("e.g. Adderall, Vyvanse, Aspirin", text: $name)
                 .textInputAutocapitalization(.words)
                 .padding(14)
                 .background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .foregroundStyle(.white)
                 .overlay(
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .stroke(matchedACAMed != nil ? Color.mint : .white.opacity(0.15), lineWidth: 1)
+                        .stroke(matchedDrug != nil ? Color.mint : .white.opacity(0.15), lineWidth: 1)
                 )
                 .onChange(of: name) { _, _ in
                     isShowingSuggestions = true
                 }
+                .task(id: name) {
+                    await refreshRxNormSuggestions()
+                }
 
-            if let matched = matchedACAMed {
+            if let matched = matchedDrug, matched.isACAPreventive {
                 HStack(spacing: 6) {
                     Image(systemName: "checkmark.seal.fill")
                         .foregroundStyle(.mint)
@@ -1606,7 +1796,7 @@ private struct MedicationNameEditor: View {
             if !suggestions.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        Label("ACA $0 COPAY SUGGESTIONS", systemImage: "sparkles")
+                        Label("MEDICATION SUGGESTIONS", systemImage: "sparkles")
                             .font(.system(size: 10, weight: .heavy))
                             .foregroundStyle(.mint)
                         Spacer()
@@ -1629,9 +1819,9 @@ private struct MedicationNameEditor: View {
                                 }
                             } label: {
                                 HStack(spacing: 10) {
-                                    Image(systemName: "shield.checkmark.fill")
+                                    Image(systemName: med.isACAPreventive ? "shield.checkmark.fill" : "pills.fill")
                                         .font(.caption)
-                                        .foregroundStyle(.mint)
+                                        .foregroundStyle(med.isACAPreventive ? .mint : .blue)
 
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(med.name)
@@ -1645,12 +1835,12 @@ private struct MedicationNameEditor: View {
 
                                     Spacer(minLength: 4)
 
-                                    Text("$0 Copay")
+                                    Text(med.estimatePrice(plan: InsurancePlanStore.getActivePlan()).copay, format: .currency(code: Locale.current.currency?.identifier ?? "USD"))
                                         .font(.caption2.weight(.bold))
                                         .padding(.horizontal, 7)
                                         .padding(.vertical, 3)
-                                        .background(.mint.opacity(0.2), in: Capsule())
-                                        .foregroundStyle(.mint)
+                                        .background((med.isACAPreventive ? Color.mint : Color.blue).opacity(0.2), in: Capsule())
+                                        .foregroundStyle(med.isACAPreventive ? .mint : .blue)
                                 }
                                 .padding(10)
                                 .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -1668,6 +1858,18 @@ private struct MedicationNameEditor: View {
         }
         .padding(18)
         .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+
+    private func refreshRxNormSuggestions() async {
+        let query = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard query.count >= 2 else {
+            rxNormSuggestions = []
+            return
+        }
+
+        try? await Task.sleep(nanoseconds: 250_000_000)
+        guard !Task.isCancelled else { return }
+        rxNormSuggestions = await RxNormDrugService.shared.search(query: query, limit: 3)
     }
 }
 
@@ -1720,7 +1922,7 @@ private struct MedicationCostEditor: View {
                         .stroke(.mint.opacity(0.3), lineWidth: 1)
                 )
             } else {
-                Text("All medications default to $0.00 unless set otherwise. Enter your actual out-of-pocket monthly copay below if applicable.")
+                Text("Selecting a suggested medication applies an estimate from your active plan's drug tier. You can still enter your actual out-of-pocket cost below.")
                     .font(.caption)
                     .foregroundStyle(.white.opacity(0.75))
             }
