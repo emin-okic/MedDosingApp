@@ -108,6 +108,7 @@ struct ContentView: View {
                     monthlyAdherenceBanner
                     progressCard
                     scheduleSection
+                    medicationsManagementCard
                     insurancePlansCard
                 }
                 .padding(.horizontal, 20)
@@ -197,24 +198,6 @@ struct ContentView: View {
                             .foregroundStyle(.white.opacity(0.85))
                     }
                 }
-
-                Spacer()
-
-                Button {
-                    isShowingMedicationsList = true
-                } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: "pills.fill")
-                            .font(.subheadline)
-                        Text("Meds (\(medications.count))")
-                            .font(.subheadline.weight(.semibold))
-                    }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 9)
-                    .background(Color.mint, in: Capsule())
-                    .foregroundStyle(Color(red: 0.04, green: 0.08, blue: 0.12))
-                }
-                .accessibilityLabel("Manage medications, \(medications.count) active")
             }
 
             if !notificationStatus.isEmpty {
@@ -703,6 +686,72 @@ struct ContentView: View {
         .buttonStyle(CardPressButtonStyle())
         .accessibilityLabel(activeInsurancePlan != nil ? "Insurance plan: \(activeInsurancePlan!.planName)" : "Manage insurance plans")
         .accessibilityHint("Double tap to open insurance plans management")
+    }
+
+    private var medicationsManagementCard: some View {
+        Button {
+            isShowingMedicationsList = true
+        } label: {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 12) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(Color.mint.opacity(0.15))
+                            .frame(width: 44, height: 44)
+
+                        Image(systemName: "pills.fill")
+                            .font(.system(size: 20, weight: .semibold))
+                            .foregroundStyle(Color.mint)
+                    }
+
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Medication Schedule")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(.mint)
+                            .textCase(.uppercase)
+                            .tracking(0.8)
+
+                        Text("Manage Medications")
+                            .font(.headline.weight(.bold))
+                            .foregroundStyle(.white)
+                    }
+
+                    Spacer(minLength: 0)
+
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.4))
+                }
+
+                HStack(spacing: 8) {
+                    HStack(spacing: 4) {
+                        Image(systemName: medications.isEmpty ? "plus.circle.fill" : "checkmark.circle.fill")
+                            .font(.system(size: 10))
+                        Text(medications.isEmpty ? "Add your first medication" : "\(medications.count) active")
+                            .font(.system(size: 11, weight: .semibold))
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
+                    .background(Color.mint.opacity(0.15), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .foregroundStyle(Color.mint)
+
+                    Text(medications.isEmpty ? "Set reminders and your daily routine" : "Update reminders, schedules, and costs")
+                        .font(.caption2)
+                        .foregroundStyle(.white.opacity(0.5))
+                        .lineLimit(1)
+                }
+            }
+            .contentShape(Rectangle())
+            .padding(18)
+            .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .stroke(.white.opacity(0.12), lineWidth: 1)
+            )
+        }
+        .buttonStyle(CardPressButtonStyle())
+        .accessibilityLabel("Manage medications, \(medications.count) active")
+        .accessibilityHint("Double tap to open medication management")
     }
 
     private func doseRow(_ dose: ScheduledDose) -> some View {
