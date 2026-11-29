@@ -1400,7 +1400,7 @@ private struct AddMedicationSheet: View {
                         // Name Editor with In-line predictive suggestions
                         MedicationNameEditor(name: $medicationName) { suggested in
                             medicationName = suggested.name
-                            monthlyCost = 0.0
+                            monthlyCost = suggested.estimatePrice(plan: InsurancePlanStore.getActivePlan()).copay
                         }
 
                         // Monthly Cost Editor (defaults to $0.00)
@@ -1588,7 +1588,7 @@ private struct MedicationEditorView: View {
                         // In-line predictive name editor
                         MedicationNameEditor(name: $name) { suggested in
                             name = suggested.name
-                            monthlyCost = 0.0
+                            monthlyCost = suggested.estimatePrice(plan: InsurancePlanStore.getActivePlan()).copay
                         }
 
                         // Monthly Cost Section (shows $0 default or ACA benefit)
@@ -1688,17 +1688,24 @@ private struct MedicationEditorHeader: View {
 
 private struct MedicationNameEditor: View {
     @Binding var name: String
-    var onSelectSuggestedMedication: ((ACAPreventiveMedication) -> Void)?
+    var onSelectSuggestedMedication: ((PrescriptionDrug) -> Void)?
 
     @State private var isShowingSuggestions = true
+    @State private var rxNormSuggestions: [PrescriptionDrug] = []
 
-    private var suggestions: [ACAPreventiveMedication] {
-        guard isShowingSuggestions else { return [] }
-        return ACAPreventiveDatabase.suggestions(for: name, limit: 4)
+    private var suggestions: [PrescriptionDrug] {
+        let query = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard isShowingSuggestions, !query.isEmpty else { return [] }
+        let localSuggestions = PrescriptionDrugDatabase.suggestions(for: query, limit: 3)
+        var uniqueSuggestions = localSuggestions
+        for drug in rxNormSuggestions where !uniqueSuggestions.contains(where: { $0.rxcui == drug.rxcui || $0.name.localizedCaseInsensitiveCompare(drug.name) == .orderedSame }) {
+            uniqueSuggestions.append(drug)
+        }
+        return Array(uniqueSuggestions.prefix(3))
     }
 
-    private var matchedACAMed: ACAPreventiveMedication? {
-        ACAPreventiveDatabase.findMatch(for: name)
+    private var matchedDrug: PrescriptionDrug? {
+        PrescriptionDrugDatabase.findMatch(for: name)
     }
 
     var body: some View {
@@ -1707,20 +1714,23 @@ private struct MedicationNameEditor: View {
                 .font(.headline.weight(.bold))
                 .foregroundStyle(.white)
 
-            TextField("e.g. Aspirin, Truvada, Descovy, Lovastatin", text: $name)
+            TextField("e.g. Adderall, Vyvanse, Aspirin", text: $name)
                 .textInputAutocapitalization(.words)
                 .padding(14)
                 .background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .foregroundStyle(.white)
                 .overlay(
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .stroke(matchedACAMed != nil ? Color.mint : .white.opacity(0.15), lineWidth: 1)
+                        .stroke(matchedDrug != nil ? Color.mint : .white.opacity(0.15), lineWidth: 1)
                 )
                 .onChange(of: name) { _, _ in
                     isShowingSuggestions = true
                 }
+                .task(id: name) {
+                    await refreshRxNormSuggestions()
+                }
 
-            if let matched = matchedACAMed {
+            if let matched = matchedDrug, matched.isACAPreventive {
                 HStack(spacing: 6) {
                     Image(systemName: "checkmark.seal.fill")
                         .foregroundStyle(.mint)
@@ -1737,7 +1747,7 @@ private struct MedicationNameEditor: View {
             if !suggestions.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        Label("ACA $0 COPAY SUGGESTIONS", systemImage: "sparkles")
+                        Label("MEDICATION SUGGESTIONS", systemImage: "sparkles")
                             .font(.system(size: 10, weight: .heavy))
                             .foregroundStyle(.mint)
                         Spacer()
@@ -1760,9 +1770,9 @@ private struct MedicationNameEditor: View {
                                 }
                             } label: {
                                 HStack(spacing: 10) {
-                                    Image(systemName: "shield.checkmark.fill")
+                                    Image(systemName: med.isACAPreventive ? "shield.checkmark.fill" : "pills.fill")
                                         .font(.caption)
-                                        .foregroundStyle(.mint)
+                                        .foregroundStyle(med.isACAPreventive ? .mint : .blue)
 
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(med.name)
@@ -1776,12 +1786,12 @@ private struct MedicationNameEditor: View {
 
                                     Spacer(minLength: 4)
 
-                                    Text("$0 Copay")
+                                    Text(med.estimatePrice(plan: InsurancePlanStore.getActivePlan()).copay, format: .currency(code: Locale.current.currency?.identifier ?? "USD"))
                                         .font(.caption2.weight(.bold))
                                         .padding(.horizontal, 7)
                                         .padding(.vertical, 3)
-                                        .background(.mint.opacity(0.2), in: Capsule())
-                                        .foregroundStyle(.mint)
+                                        .background((med.isACAPreventive ? Color.mint : Color.blue).opacity(0.2), in: Capsule())
+                                        .foregroundStyle(med.isACAPreventive ? .mint : .blue)
                                 }
                                 .padding(10)
                                 .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -1799,6 +1809,18 @@ private struct MedicationNameEditor: View {
         }
         .padding(18)
         .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+
+    private func refreshRxNormSuggestions() async {
+        let query = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard query.count >= 2 else {
+            rxNormSuggestions = []
+            return
+        }
+
+        try? await Task.sleep(nanoseconds: 250_000_000)
+        guard !Task.isCancelled else { return }
+        rxNormSuggestions = await RxNormDrugService.shared.search(query: query, limit: 3)
     }
 }
 
@@ -1851,7 +1873,7 @@ private struct MedicationCostEditor: View {
                         .stroke(.mint.opacity(0.3), lineWidth: 1)
                 )
             } else {
-                Text("All medications default to $0.00 unless set otherwise. Enter your actual out-of-pocket monthly copay below if applicable.")
+                Text("Selecting a suggested medication applies an estimate from your active plan's drug tier. You can still enter your actual out-of-pocket cost below.")
                     .font(.caption)
                     .foregroundStyle(.white.opacity(0.75))
             }

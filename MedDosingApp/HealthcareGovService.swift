@@ -4,7 +4,14 @@ import Foundation
 final class HealthcareGovService: Sendable {
     static let shared = HealthcareGovService()
     
-    static let apiKey = "Z3ttSc4TCiil2K50TdHKWqBJ2jqS3hK3"
+    /// Read the credential from the scheme environment while developing or from the
+    /// app's Info.plist at runtime. Never commit a Healthcare.gov credential to source.
+    private static var apiKey: String? {
+        let key = ProcessInfo.processInfo.environment["HEALTHCARE_GOV_API_KEY"]
+            ?? Bundle.main.object(forInfoDictionaryKey: "HEALTHCARE_GOV_API_KEY") as? String
+        guard let key, !key.isEmpty, !key.hasPrefix("$(") else { return nil }
+        return key
+    }
     private static let baseURL = "https://marketplace.api.healthcare.gov/api/v1"
     
     private init() {}
@@ -103,7 +110,8 @@ final class HealthcareGovService: Sendable {
             return nil
         }
         
-        guard let url = URL(string: "\(Self.baseURL)/counties/by/zip/\(cleanZip)?apikey=\(Self.apiKey)") else {
+        guard let apiKey = Self.apiKey,
+              let url = URL(string: "\(Self.baseURL)/counties/by/zip/\(cleanZip)?apikey=\(apiKey)") else {
             return nil
         }
         
@@ -130,7 +138,8 @@ final class HealthcareGovService: Sendable {
         let fips = county?.fips ?? "48113"
         
         // 2. Build search payload
-        guard let url = URL(string: "\(Self.baseURL)/plans/search?apikey=\(Self.apiKey)") else {
+        guard let apiKey = Self.apiKey,
+              let url = URL(string: "\(Self.baseURL)/plans/search?apikey=\(apiKey)") else {
             return []
         }
         
@@ -138,7 +147,10 @@ final class HealthcareGovService: Sendable {
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         
-        let currentYear = Calendar.current.component(.year, from: Date())
+        let calendar = Calendar.current
+        let calendarYear = calendar.component(.year, from: Date())
+        // Marketplace plan years roll over during open enrollment in November.
+        let currentYear = calendar.component(.month, from: Date()) >= 11 ? calendarYear + 1 : calendarYear
         var payload: [String: Any] = [
             "place": [
                 "zipcode": zipToUse,
@@ -154,9 +166,10 @@ final class HealthcareGovService: Sendable {
         
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
-            // If current year returns 400 or no plans, retry with 2025
-            if currentYear != 2025 {
-                payload["year"] = 2025
+            // Retry the current calendar year if the next plan year is not yet
+            // available from the Marketplace API.
+            if currentYear != calendarYear {
+                payload["year"] = calendarYear
                 request.httpBody = try JSONSerialization.data(withJSONObject: payload)
                 let (retryData, retryResponse) = try await URLSession.shared.data(for: request)
                 if let retryHttp = retryResponse as? HTTPURLResponse, retryHttp.statusCode == 200 {
@@ -184,7 +197,10 @@ final class HealthcareGovService: Sendable {
             
             // Check filter
             if !trimmedFilter.isEmpty {
-                let matchesIssuer = issuerName.lowercased().contains(trimmedFilter)
+                let normalizedIssuer = issuerName.lowercased()
+                let isBlueCrossQuery = trimmedFilter.contains("blue cross") || trimmedFilter.contains("blue shield")
+                let matchesIssuer = normalizedIssuer.contains(trimmedFilter) ||
+                    (isBlueCrossQuery && normalizedIssuer.contains("wellmark"))
                 let matchesPlan = planName.lowercased().contains(trimmedFilter)
                 if !matchesIssuer && !matchesPlan {
                     continue
@@ -257,8 +273,9 @@ final class HealthcareGovService: Sendable {
     func autocompleteDrug(query: String) async -> [CMSDrugItem] {
         let cleanQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleanQuery.isEmpty else { return [] }
-        guard let encoded = cleanQuery.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
-              let url = URL(string: "\(Self.baseURL)/drugs/autocomplete?q=\(encoded)&apikey=\(Self.apiKey)") else {
+        guard let apiKey = Self.apiKey,
+              let encoded = cleanQuery.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
+              let url = URL(string: "\(Self.baseURL)/drugs/autocomplete?q=\(encoded)&apikey=\(apiKey)") else {
             return []
         }
         
@@ -278,15 +295,22 @@ final class HealthcareGovService: Sendable {
             return 0.0
         }
         
-        // 2. Query autocomplete for the drug RxCUI
+        // 2. The Marketplace API reports formulary coverage, not pharmacy-specific
+        // prices. Use the known drug's plan tier for an actionable estimate first.
+        if let drug = PrescriptionDrugDatabase.findMatch(for: medicationName) {
+            return drug.estimatePrice(plan: plan).copay
+        }
+
+        // 3. Query autocomplete for the drug RxCUI when its tier is unknown.
         let drugs = await autocompleteDrug(query: medicationName)
         guard let firstDrug = drugs.first, !plan.planId.isEmpty else {
             // Default to plan's generic copay
             return plan.genericCopay
         }
         
-        // 3. Query formulary coverage
-        guard let covUrl = URL(string: "\(Self.baseURL)/drugs/covered?drugs=\(firstDrug.rxcui)&planids=\(plan.planId)&apikey=\(Self.apiKey)") else {
+        // 4. Query formulary coverage
+        guard let apiKey = Self.apiKey,
+              let covUrl = URL(string: "\(Self.baseURL)/drugs/covered?drugs=\(firstDrug.rxcui)&planids=\(plan.planId)&apikey=\(apiKey)") else {
             return plan.genericCopay
         }
         
@@ -333,8 +357,9 @@ final class HealthcareGovService: Sendable {
         for med in medications {
             var updated = med
             
-            // Check if it is a $0 copay drug or ACA preventive medication
-            if updated.isACAPreventive || ACAPreventiveDatabase.isACAPreventive(name: updated.name) || updated.monthlyCost == 0.0 {
+            // Only medications verified as ACA preventive care keep the $0 price.
+            // A manually-entered $0 should not block the selected plan's estimate.
+            if updated.isACAPreventive || ACAPreventiveDatabase.isACAPreventive(name: updated.name) {
                 updated.monthlyCost = 0.0
                 preservedCount += 1
             } else {

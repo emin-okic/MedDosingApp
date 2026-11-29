@@ -13,19 +13,15 @@ struct AddInsurancePlanView: View {
     @State private var isSearching: Bool = false
     @State private var searchError: String?
     @State private var searchResults: [InsurancePlan] = []
+    @State private var isShowingEstimateProfile = false
     @State private var selectedPlan: InsurancePlan?
     @State private var makeActive: Bool = true
     
     // Quick carrier selection chips for common issuers
     private let commonCarriers = [
         "Blue Cross",
-        "Aetna",
         "UnitedHealthcare",
-        "Cigna",
-        "Ambetter",
         "Oscar",
-        "Molina",
-        "WellPoint",
         "Kaiser"
     ]
     
@@ -280,15 +276,23 @@ struct AddInsurancePlanView: View {
     private var resultsSection: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("Available Plans (\(searchResults.count))")
+                Text(isShowingEstimateProfile ? "\(searchResults.first?.insuranceName ?? "Insurance") Estimate Profile" : "Available Plans (\(searchResults.count))")
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(.white)
                 
                 Spacer()
                 
-                Text("Tap a plan to add")
+                Text(isShowingEstimateProfile ? "Tap to add, then edit" : "Tap a plan to add")
                     .font(.caption2)
                     .foregroundStyle(.mint)
+            }
+
+            if isShowingEstimateProfile {
+                Text("Marketplace results were unavailable or used a different issuer name. This local profile works without the API; edit its copays to match your benefit summary.")
+                    .font(.caption)
+                    .foregroundStyle(.white.opacity(0.65))
+                    .padding(12)
+                    .background(.blue.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
             
             ForEach(searchResults) { plan in
@@ -378,6 +382,7 @@ struct AddInsurancePlanView: View {
         guard !isSearching else { return }
         isSearching = true
         searchError = nil
+        isShowingEstimateProfile = false
         
         let query = insuranceQuery
         let zip = zipCode.isEmpty ? "75001" : zipCode
@@ -390,9 +395,11 @@ struct AddInsurancePlanView: View {
                     zipcode: zip
                 )
                 await MainActor.run {
-                    self.searchResults = plans
+                    let fallbackPlan = plans.isEmpty ? estimateProfile(for: query, zipCode: zip) : nil
+                    self.searchResults = fallbackPlan.map { [$0] } ?? plans
+                    self.isShowingEstimateProfile = fallbackPlan != nil
                     self.isSearching = false
-                    if plans.isEmpty && !query.isEmpty {
+                    if plans.isEmpty && !query.isEmpty && fallbackPlan == nil {
                         self.searchError = "No plans found matching \"\(query)\" in ZIP \(zip). Try another carrier name or ZIP."
                     }
                 }
@@ -403,6 +410,37 @@ struct AddInsurancePlanView: View {
                 }
             }
         }
+    }
+
+    private func isBlueCrossQuery(_ query: String) -> Bool {
+        let normalized = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return normalized.contains("blue cross") ||
+            normalized.contains("blue shield") ||
+            normalized.contains("wellmark")
+    }
+
+    private func estimateProfile(for query: String, zipCode: String) -> InsurancePlan? {
+        if isBlueCrossQuery(query) {
+            return BlueCrossPricingCatalog.wellmarkEstimateProfile(zipCode: zipCode)
+        }
+
+        let normalized = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard normalized.contains("oscar") else { return nil }
+
+        return InsurancePlan(
+            insuranceName: "Oscar Health",
+            planName: "Oscar estimate profile — edit to match your benefits",
+            metalLevel: "Estimate",
+            planType: "Commercial",
+            genericCopay: 15.0,
+            preferredBrandCopay: 55.0,
+            nonPreferredBrandCopay: 100.0,
+            specialtyCopay: 300.0,
+            deductible: 0.0,
+            zipCode: zipCode,
+            state: "",
+            isActive: false
+        )
     }
     
     private func saveAndDismiss(plan: InsurancePlan) {
