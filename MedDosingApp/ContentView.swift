@@ -747,11 +747,10 @@ struct ContentView: View {
     }
 
     private var bottomActionButtons: some View {
-        HStack(spacing: 16) {
+        HStack(spacing: 14) {
             insurancePlansCard
             medicationsManagementCard
         }
-        .frame(maxWidth: .infinity)
         .padding(.top, 4)
         .padding(.bottom, 8)
     }
@@ -786,9 +785,9 @@ struct ContentView: View {
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            VStack(spacing: 10) {
+            VStack(spacing: 12) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
                         .fill(
                             LinearGradient(
                                 colors: [Color.mint.opacity(0.24), Color.mint.opacity(0.10)],
@@ -796,25 +795,24 @@ struct ContentView: View {
                                 endPoint: .bottomTrailing
                             )
                         )
-                        .frame(width: 52, height: 52)
+                        .frame(width: 60, height: 60)
                         .overlay(
-                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            RoundedRectangle(cornerRadius: 18, style: .continuous)
                                 .strokeBorder(Color.mint.opacity(0.32), lineWidth: 1)
                         )
                         .shadow(color: Color.mint.opacity(0.2), radius: 8, x: 0, y: 3)
 
                     Image(systemName: symbol)
-                        .font(.system(size: 24, weight: .semibold))
+                        .font(.system(size: 26, weight: .semibold))
                         .foregroundStyle(Color.mint)
                 }
 
                 Text(title)
-                    .font(.caption.weight(.semibold))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.white.opacity(0.92))
                     .lineLimit(1)
             }
-            .frame(width: 120, height: 120)
-            .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(
                 RoundedRectangle(cornerRadius: 24, style: .continuous)
                     .fill(
@@ -843,6 +841,8 @@ struct ContentView: View {
                         lineWidth: 1.25
                     )
             )
+            .aspectRatio(1, contentMode: .fit)
+            .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         }
         .buttonStyle(SquareDepthButtonStyle())
         .accessibilityElement(children: .combine)
