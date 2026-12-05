@@ -104,7 +104,12 @@ struct ContentView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    header
+                    if !notificationStatus.isEmpty {
+                        Text(notificationStatus)
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(.mint)
+                            .transition(.opacity)
+                    }
                     dateNavigator
                     insightsPager
                     scheduleSection
@@ -163,48 +168,6 @@ struct ContentView: View {
         }
         .onAppear {
             activeInsurancePlan = InsurancePlanStore.getActivePlan()
-        }
-    }
-
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .center) {
-                VStack(alignment: .leading, spacing: 4) {
-                    if Calendar.current.isDateInToday(selectedDate) {
-                        Text("Good \(timeOfDayGreeting)")
-                            .font(.title2.weight(.semibold))
-                            .foregroundStyle(.white)
-                        Text(Date.now.formatted(.dateTime.weekday(.wide).month(.wide).day()))
-                            .font(.caption.weight(.medium))
-                            .foregroundStyle(.white.opacity(0.85))
-                    } else {
-                        HStack(spacing: 6) {
-                            Text(selectedDate.formatted(.dateTime.weekday(.wide)))
-                                .font(.title2.weight(.semibold))
-                                .foregroundStyle(.white)
-                            if Calendar.current.isDateInYesterday(selectedDate) {
-                                Text("(Yesterday)")
-                                    .font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(.mint)
-                            } else if Calendar.current.isDateInTomorrow(selectedDate) {
-                                Text("(Tomorrow)")
-                                    .font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(.mint)
-                            }
-                        }
-                        Text(selectedDate.formatted(.dateTime.month(.wide).day().year()))
-                            .font(.caption.weight(.medium))
-                            .foregroundStyle(.white.opacity(0.85))
-                    }
-                }
-            }
-
-            if !notificationStatus.isEmpty {
-                Text(notificationStatus)
-                    .font(.caption2.weight(.medium))
-                    .foregroundStyle(.mint)
-                    .transition(.opacity)
-            }
         }
     }
 
@@ -953,15 +916,6 @@ struct ContentView: View {
             )
         }
         .buttonStyle(.plain)
-    }
-
-    private var timeOfDayGreeting: String {
-        let hour = Calendar.current.component(.hour, from: .now)
-        switch hour {
-        case 5..<12: return "morning"
-        case 12..<17: return "afternoon"
-        default: return "evening"
-        }
     }
 
     private func toggleDose(_ dose: ScheduledDose, currentlyTaken: Bool) {
