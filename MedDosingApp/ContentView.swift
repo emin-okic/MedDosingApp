@@ -20,6 +20,7 @@ struct ContentView: View {
     @State private var isShowingAdherenceHistory = false
     @State private var isShowingInsurancePlans = false
     @State private var activeInsurancePlan: InsurancePlan? = InsurancePlanStore.getActivePlan()
+    @State private var selectedInsightPage = 0
 
     private var selectedDayDoses: [ScheduledDose] {
         let weekday = Weekday.from(date: selectedDate)
@@ -105,9 +106,8 @@ struct ContentView: View {
                 VStack(alignment: .leading, spacing: 18) {
                     header
                     dateNavigator
-                    monthlyAdherenceBanner
+                    insightsPager
                     upcomingRefillsCard
-                    progressCard
                     scheduleSection
                     medicationsManagementCard
                     insurancePlansCard
@@ -352,63 +352,107 @@ struct ContentView: View {
         )
     }
 
+    private var insightsPager: some View {
+        VStack(spacing: 8) {
+            TabView(selection: $selectedInsightPage) {
+                monthlyAdherenceBanner
+                    .tag(0)
+
+                progressCard
+                    .tag(1)
+            }
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            .frame(height: 132)
+
+            HStack(spacing: 6) {
+                ForEach(0..<2, id: \.self) { page in
+                    Capsule()
+                        .fill(page == selectedInsightPage ? Color.mint : Color.white.opacity(0.25))
+                        .frame(width: page == selectedInsightPage ? 18 : 6, height: 6)
+                        .animation(.easeInOut(duration: 0.2), value: selectedInsightPage)
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Dashboard insight page \(selectedInsightPage + 1) of 2")
+            .accessibilityHint("Swipe left or right to switch between monthly adherence and daily progress")
+        }
+    }
+
     private var monthlyAdherenceBanner: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 18) {
             ZStack {
                 Circle()
-                    .stroke(.white.opacity(0.12), lineWidth: 3.5)
-                    .frame(width: 32, height: 32)
+                    .stroke(.white.opacity(0.12), lineWidth: 10)
+                    .frame(width: 82, height: 82)
 
                 Circle()
                     .trim(from: 0, to: CGFloat(monthlyAdherenceData.percentage) / 100)
-                    .stroke(Color.mint, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
+                    .stroke(
+                        Color.mint,
+                        style: StrokeStyle(lineWidth: 10, lineCap: .round)
+                    )
                     .rotationEffect(.degrees(-90))
-                    .frame(width: 32, height: 32)
+                    .frame(width: 82, height: 82)
 
-                Text("\(monthlyAdherenceData.percentage)%")
-                    .font(.system(size: 8, weight: .bold))
-                    .foregroundStyle(.white)
+                VStack(spacing: 0) {
+                    Text("\(monthlyAdherenceData.percentage)%")
+                        .font(.headline.weight(.bold))
+                        .foregroundStyle(.white)
+                    Text("adherence")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.8))
+                }
             }
 
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 6) {
                 Text("\(selectedDate.formatted(.dateTime.month(.wide))) Adherence")
-                    .font(.subheadline.weight(.bold))
+                    .font(.headline.weight(.bold))
                     .foregroundStyle(.white)
 
                 Text(monthlyAdherenceData.subtitle)
-                    .font(.caption2.weight(.medium))
-                    .foregroundStyle(.white.opacity(0.75))
-            }
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.white.opacity(0.9))
 
-            Spacer()
-
-            if !Calendar.current.isDateInToday(selectedDate) {
-                Button {
-                    withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
-                        selectedDate = Calendar.current.startOfDay(for: .now)
+                if Calendar.current.isDateInToday(selectedDate) {
+                    Text("Keep building your consistency")
+                        .font(.caption)
+                        .foregroundStyle(.mint)
+                        .lineLimit(2)
+                } else {
+                    Button {
+                        withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
+                            selectedDate = Calendar.current.startOfDay(for: .now)
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "arrow.uturn.backward")
+                                .font(.caption2.weight(.bold))
+                            Text("Today")
+                                .font(.caption2.weight(.bold))
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(Color.mint.opacity(0.2), in: Capsule())
+                        .overlay(Capsule().stroke(Color.mint.opacity(0.4), lineWidth: 1))
+                        .foregroundStyle(Color.mint)
                     }
-                } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "arrow.uturn.backward")
-                            .font(.caption2.weight(.bold))
-                        Text("Today")
-                            .font(.caption2.weight(.bold))
-                    }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(Color.mint.opacity(0.2), in: Capsule())
-                    .overlay(Capsule().stroke(Color.mint.opacity(0.4), lineWidth: 1))
-                    .foregroundStyle(Color.mint)
+                    .accessibilityLabel("Jump back to today")
                 }
-                .accessibilityLabel("Jump back to today")
             }
+
+            Spacer(minLength: 0)
+
+            Image(systemName: "calendar")
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.4))
+                .padding(.trailing, 2)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .background(.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .contentShape(Rectangle())
+        .padding(20)
+        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .stroke(.white.opacity(0.08), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .stroke(.white.opacity(0.12), lineWidth: 1)
         )
     }
 
