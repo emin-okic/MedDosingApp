@@ -107,7 +107,6 @@ struct ContentView: View {
                     header
                     dateNavigator
                     insightsPager
-                    upcomingRefillsCard
                     scheduleSection
                     bottomActionButtons
                 }
@@ -359,12 +358,15 @@ struct ContentView: View {
 
                 progressCard
                     .tag(1)
+
+                upcomingRefillsCard
+                    .tag(2)
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
             .frame(height: 132)
 
             HStack(spacing: 6) {
-                ForEach(0..<2, id: \.self) { page in
+                ForEach(0..<3, id: \.self) { page in
                     Capsule()
                         .fill(page == selectedInsightPage ? Color.mint : Color.white.opacity(0.25))
                         .frame(width: page == selectedInsightPage ? 18 : 6, height: 6)
@@ -372,8 +374,8 @@ struct ContentView: View {
                 }
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Dashboard insight page \(selectedInsightPage + 1) of 2")
-            .accessibilityHint("Swipe left or right to switch between monthly adherence and daily progress")
+            .accessibilityLabel("Dashboard insight page \(selectedInsightPage + 1) of 3")
+            .accessibilityHint("Swipe left or right to switch between monthly adherence, daily progress, and upcoming refills")
         }
     }
 
@@ -580,58 +582,81 @@ struct ContentView: View {
                 isShowingMedicationsList = true
             }
         } label: {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(spacing: 12) {
-                    Image(systemName: "calendar.badge.clock")
-                        .font(.title3.weight(.semibold))
-                        .foregroundStyle(.mint)
-                        .frame(width: 44, height: 44)
-                        .background(.mint.opacity(0.15), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("Refills")
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(.mint)
-                            .textCase(.uppercase)
-                            .tracking(0.8)
-
-                        Text(refillMedications.isEmpty ? "Stay ahead of your next pickup" : "Your next medication pickups")
-                            .font(.headline.weight(.bold))
-                            .foregroundStyle(.white)
-                    }
-
-                    Spacer(minLength: 0)
-
-                    Image(systemName: "chevron.right")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(.white.opacity(0.45))
-                }
-
+            Group {
                 if refillMedications.isEmpty {
-                    HStack(spacing: 10) {
-                        Image(systemName: "plus.circle.fill")
+                    HStack(spacing: 18) {
+                        Image(systemName: "calendar.badge.clock")
+                            .font(.title2.weight(.semibold))
                             .foregroundStyle(.mint)
-                        Text("Add a next refill date to keep your medication routine on track.")
-                            .font(.subheadline.weight(.medium))
-                            .foregroundStyle(.white.opacity(0.8))
-                            .multilineTextAlignment(.leading)
-                    }
-                } else {
-                    VStack(spacing: 10) {
-                        ForEach(Array(refillMedications.prefix(3))) { medication in
-                            refillRow(medication)
+                            .frame(width: 56, height: 56)
+                            .background(.mint.opacity(0.15), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text("Upcoming Refills")
+                                .font(.headline.weight(.bold))
+                                .foregroundStyle(.white)
+
+                            Text("Stay ahead of your next pickup")
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(.white.opacity(0.9))
+
+                            HStack(spacing: 5) {
+                                Image(systemName: "plus.circle.fill")
+                                    .font(.caption2)
+                                Text("Tap to add a refill date")
+                                    .font(.caption)
+                            }
+                            .foregroundStyle(.mint)
                         }
 
-                        if refillMedications.count > 3 {
-                            Text("+\(refillMedications.count - 3) more refill\(refillMedications.count - 3 == 1 ? "" : "s")")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.white.opacity(0.55))
-                                .frame(maxWidth: .infinity, alignment: .leading)
+                        Spacer(minLength: 0)
+
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.4))
+                            .padding(.trailing, 2)
+                    }
+                } else {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 10) {
+                            Image(systemName: "calendar.badge.clock")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.mint)
+                                .frame(width: 32, height: 32)
+                                .background(.mint.opacity(0.15), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+
+                            Text("Upcoming Refills")
+                                .font(.headline.weight(.bold))
+                                .foregroundStyle(.white)
+
+                            if refillMedications.count > 2 {
+                                Text("+\(refillMedications.count - 2) more")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .padding(.horizontal, 7)
+                                    .padding(.vertical, 3)
+                                    .background(Color.mint.opacity(0.2), in: Capsule())
+                                    .foregroundStyle(.mint)
+                            }
+
+                            Spacer(minLength: 0)
+
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(.white.opacity(0.4))
+                                .padding(.trailing, 2)
+                        }
+
+                        VStack(spacing: 6) {
+                            ForEach(Array(refillMedications.prefix(2))) { medication in
+                                refillRow(medication)
+                            }
                         }
                     }
                 }
             }
-            .padding(18)
+            .frame(maxWidth: .infinity, minHeight: 82, alignment: .leading)
+            .contentShape(Rectangle())
+            .padding(20)
             .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 24, style: .continuous)
@@ -644,10 +669,10 @@ struct ContentView: View {
     }
 
     private func refillRow(_ medication: Medication) -> some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
             Circle()
                 .fill(refillColor(for: medication))
-                .frame(width: 8, height: 8)
+                .frame(width: 7, height: 7)
 
             Text(medication.name)
                 .font(.subheadline.weight(.semibold))
@@ -657,11 +682,11 @@ struct ContentView: View {
             Spacer(minLength: 8)
 
             if let date = medication.nextRefillDate {
-                VStack(alignment: .trailing, spacing: 2) {
+                HStack(spacing: 4) {
                     Text(refillStatus(for: date))
                         .font(.caption.weight(.bold))
                         .foregroundStyle(refillColor(for: medication))
-                    Text(date.formatted(.dateTime.month(.abbreviated).day()))
+                    Text("• \(date.formatted(.dateTime.month(.abbreviated).day()))")
                         .font(.caption2.weight(.medium))
                         .foregroundStyle(.white.opacity(0.6))
                 }
