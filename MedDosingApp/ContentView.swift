@@ -848,7 +848,7 @@ struct ContentView: View {
     }
 
     private var insurancePlansCard: some View {
-        squareServiceButton(
+        serviceActionButton(
             symbol: "shield.checkered",
             title: "Insurance",
             accessibilityLabel: activeInsurancePlan.map { "Insurance plan: \($0.planName)" } ?? "Manage insurance plans",
@@ -859,7 +859,7 @@ struct ContentView: View {
     }
 
     private var medicationsManagementCard: some View {
-        squareServiceButton(
+        serviceActionButton(
             symbol: "pills.fill",
             title: "Medications",
             accessibilityLabel: "Manage medications, \(medications.count) active",
@@ -869,7 +869,7 @@ struct ContentView: View {
         }
     }
 
-    private func squareServiceButton(
+    private func serviceActionButton(
         symbol: String,
         title: String,
         accessibilityLabel: String,
@@ -877,9 +877,9 @@ struct ContentView: View {
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            VStack(spacing: 12) {
+            VStack(spacing: 8) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
                         .fill(
                             LinearGradient(
                                 colors: [Color.mint.opacity(0.24), Color.mint.opacity(0.10)],
@@ -887,15 +887,15 @@ struct ContentView: View {
                                 endPoint: .bottomTrailing
                             )
                         )
-                        .frame(width: 60, height: 60)
+                        .frame(width: 48, height: 48)
                         .overlay(
-                            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
                                 .strokeBorder(Color.mint.opacity(0.32), lineWidth: 1)
                         )
-                        .shadow(color: Color.mint.opacity(0.2), radius: 8, x: 0, y: 3)
+                        .shadow(color: Color.mint.opacity(0.2), radius: 6, x: 0, y: 3)
 
                     Image(systemName: symbol)
-                        .font(.system(size: 26, weight: .semibold))
+                        .font(.system(size: 22, weight: .semibold))
                         .foregroundStyle(Color.mint)
                 }
 
@@ -904,9 +904,10 @@ struct ContentView: View {
                     .foregroundStyle(.white.opacity(0.92))
                     .lineLimit(1)
             }
+            .padding(.vertical, 10)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
                     .fill(
                         LinearGradient(
                             colors: [
@@ -919,7 +920,7 @@ struct ContentView: View {
                     )
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
                     .strokeBorder(
                         LinearGradient(
                             colors: [
@@ -933,8 +934,8 @@ struct ContentView: View {
                         lineWidth: 1.25
                     )
             )
-            .aspectRatio(1, contentMode: .fit)
-            .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .aspectRatio(1.65, contentMode: .fit)
+            .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
         .buttonStyle(SquareDepthButtonStyle())
         .accessibilityElement(children: .combine)
