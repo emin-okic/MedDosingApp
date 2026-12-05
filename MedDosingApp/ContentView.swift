@@ -109,8 +109,7 @@ struct ContentView: View {
                     insightsPager
                     upcomingRefillsCard
                     scheduleSection
-                    medicationsManagementCard
-                    insurancePlansCard
+                    bottomActionButtons
                 }
                 .padding(.horizontal, 20)
                 .padding(.vertical, 16)
@@ -747,188 +746,108 @@ struct ContentView: View {
         }
     }
 
-    private var insurancePlansCard: some View {
-        Button {
-            isShowingInsurancePlans = true
-        } label: {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 12) {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(Color.mint.opacity(0.15))
-                            .frame(width: 44, height: 44)
-                        
-                        Image(systemName: "shield.checkered")
-                            .font(.system(size: 20, weight: .semibold))
-                            .foregroundStyle(Color.mint)
-                    }
-                    
-                    VStack(alignment: .leading, spacing: 3) {
-                        HStack(spacing: 6) {
-                            Text("Insurance & Copays")
-                                .font(.caption.weight(.bold))
-                                .foregroundStyle(.mint)
-                                .textCase(.uppercase)
-                                .tracking(0.8)
-                            
-                            if let plan = activeInsurancePlan {
-                                Text(plan.metalLevel)
-                                    .font(.system(size: 9, weight: .bold))
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 2)
-                                    .background(Color.mint.opacity(0.2), in: Capsule())
-                                    .foregroundStyle(.mint)
-                            }
-                        }
-                        
-                        if let plan = activeInsurancePlan {
-                            Text(plan.planName)
-                                .font(.headline.weight(.bold))
-                                .foregroundStyle(.white)
-                                .lineLimit(1)
-                        } else {
-                            Text("Manage Insurance Plans")
-                                .font(.headline.weight(.bold))
-                                .foregroundStyle(.white)
-                        }
-                    }
-                    
-                    Spacer(minLength: 0)
-                    
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.4))
-                }
-                
-                if let plan = activeInsurancePlan {
-                    HStack(spacing: 8) {
-                        HStack(spacing: 4) {
-                            Image(systemName: "checkmark.seal.fill")
-                                .font(.system(size: 10))
-                            Text("$0 ACA Protected")
-                                .font(.system(size: 11, weight: .semibold))
-                        }
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 5)
-                        .background(Color.mint.opacity(0.15), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                        .foregroundStyle(Color.mint)
-                        
-                        HStack(spacing: 4) {
-                            Text("Generic:")
-                                .font(.system(size: 10, weight: .medium))
-                                .foregroundStyle(.white.opacity(0.6))
-                            Text(plan.formattedGenericCopay)
-                                .font(.system(size: 11, weight: .bold))
-                                .foregroundStyle(.white)
-                        }
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 5)
-                        .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                        
-                        Spacer()
-                        
-                        Text(plan.insuranceName)
-                            .font(.caption2)
-                            .foregroundStyle(.white.opacity(0.5))
-                            .lineLimit(1)
-                    }
-                } else {
-                    HStack(spacing: 8) {
-                        HStack(spacing: 4) {
-                            Image(systemName: "sparkles")
-                                .font(.system(size: 10))
-                            Text("Auto-Sync Pricing")
-                                .font(.system(size: 11, weight: .semibold))
-                        }
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 5)
-                        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                        .foregroundStyle(.white.opacity(0.8))
-                        
-                        Text("Connect insurance to auto-sync copays")
-                            .font(.caption2)
-                            .foregroundStyle(.white.opacity(0.5))
-                            .lineLimit(1)
-                    }
-                }
-            }
-            .contentShape(Rectangle())
-            .padding(18)
-            .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .stroke(.white.opacity(0.12), lineWidth: 1)
-            )
+    private var bottomActionButtons: some View {
+        HStack(spacing: 16) {
+            insurancePlansCard
+            medicationsManagementCard
         }
-        .buttonStyle(CardPressButtonStyle())
-        .accessibilityLabel(activeInsurancePlan != nil ? "Insurance plan: \(activeInsurancePlan!.planName)" : "Manage insurance plans")
-        .accessibilityHint("Double tap to open insurance plans management")
+        .frame(maxWidth: .infinity)
+        .padding(.top, 4)
+        .padding(.bottom, 8)
+    }
+
+    private var insurancePlansCard: some View {
+        squareServiceButton(
+            symbol: "shield.checkered",
+            title: "Insurance",
+            accessibilityLabel: activeInsurancePlan.map { "Insurance plan: \($0.planName)" } ?? "Manage insurance plans",
+            accessibilityHint: "Double tap to open insurance plans management"
+        ) {
+            isShowingInsurancePlans = true
+        }
     }
 
     private var medicationsManagementCard: some View {
-        Button {
+        squareServiceButton(
+            symbol: "pills.fill",
+            title: "Medications",
+            accessibilityLabel: "Manage medications, \(medications.count) active",
+            accessibilityHint: "Double tap to open medication management"
+        ) {
             isShowingMedicationsList = true
-        } label: {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 12) {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(Color.mint.opacity(0.15))
-                            .frame(width: 44, height: 44)
+        }
+    }
 
-                        Image(systemName: "pills.fill")
-                            .font(.system(size: 20, weight: .semibold))
-                            .foregroundStyle(Color.mint)
-                    }
+    private func squareServiceButton(
+        symbol: String,
+        title: String,
+        accessibilityLabel: String,
+        accessibilityHint: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            VStack(spacing: 10) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [Color.mint.opacity(0.24), Color.mint.opacity(0.10)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        .frame(width: 52, height: 52)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                .strokeBorder(Color.mint.opacity(0.32), lineWidth: 1)
+                        )
+                        .shadow(color: Color.mint.opacity(0.2), radius: 8, x: 0, y: 3)
 
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("Medication Schedule")
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(.mint)
-                            .textCase(.uppercase)
-                            .tracking(0.8)
-
-                        Text("Manage Medications")
-                            .font(.headline.weight(.bold))
-                            .foregroundStyle(.white)
-                    }
-
-                    Spacer(minLength: 0)
-
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.4))
+                    Image(systemName: symbol)
+                        .font(.system(size: 24, weight: .semibold))
+                        .foregroundStyle(Color.mint)
                 }
 
-                HStack(spacing: 8) {
-                    HStack(spacing: 4) {
-                        Image(systemName: medications.isEmpty ? "plus.circle.fill" : "checkmark.circle.fill")
-                            .font(.system(size: 10))
-                        Text(medications.isEmpty ? "Add your first medication" : "\(medications.count) active")
-                            .font(.system(size: 11, weight: .semibold))
-                    }
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 5)
-                    .background(Color.mint.opacity(0.15), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    .foregroundStyle(Color.mint)
-
-                    Text(medications.isEmpty ? "Set reminders and your daily routine" : "Update reminders, schedules, and costs")
-                        .font(.caption2)
-                        .foregroundStyle(.white.opacity(0.5))
-                        .lineLimit(1)
-                }
+                Text(title)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.white.opacity(0.92))
+                    .lineLimit(1)
             }
-            .contentShape(Rectangle())
-            .padding(18)
-            .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .frame(width: 120, height: 120)
+            .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .background(
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [
+                                Color(red: 0.11, green: 0.17, blue: 0.24),
+                                Color(red: 0.06, green: 0.10, blue: 0.16)
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+            )
             .overlay(
                 RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .stroke(.white.opacity(0.12), lineWidth: 1)
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [
+                                Color.white.opacity(0.28),
+                                Color.white.opacity(0.08),
+                                Color.black.opacity(0.25)
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 1.25
+                    )
             )
         }
-        .buttonStyle(CardPressButtonStyle())
-        .accessibilityLabel("Manage medications, \(medications.count) active")
-        .accessibilityHint("Double tap to open medication management")
+        .buttonStyle(SquareDepthButtonStyle())
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(accessibilityLabel)
+        .accessibilityHint(accessibilityHint)
     }
 
     private func doseRow(_ dose: ScheduledDose) -> some View {
@@ -2527,6 +2446,27 @@ struct CardPressButtonStyle: ButtonStyle {
             .scaleEffect(configuration.isPressed ? 0.985 : 1.0)
             .opacity(configuration.isPressed ? 0.85 : 1.0)
             .animation(.easeInOut(duration: 0.15), value: configuration.isPressed)
+    }
+}
+
+struct SquareDepthButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.95 : 1.0)
+            .brightness(configuration.isPressed ? -0.04 : 0)
+            .shadow(
+                color: .black.opacity(configuration.isPressed ? 0.32 : 0.5),
+                radius: configuration.isPressed ? 4 : 12,
+                x: 0,
+                y: configuration.isPressed ? 2 : 8
+            )
+            .shadow(
+                color: .black.opacity(configuration.isPressed ? 0.2 : 0.3),
+                radius: configuration.isPressed ? 1.5 : 3,
+                x: 0,
+                y: configuration.isPressed ? 1 : 2
+            )
+            .animation(.spring(response: 0.22, dampingFraction: 0.72), value: configuration.isPressed)
     }
 }
 
