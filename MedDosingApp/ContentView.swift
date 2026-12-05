@@ -112,7 +112,6 @@ struct ContentView: View {
                 dateNavigator
                 insightsPager
                 scheduleSection
-                Spacer(minLength: 0)
                 bottomActionButtons
             }
             .padding(.horizontal, 20)
@@ -693,7 +692,7 @@ struct ContentView: View {
                     .font(.headline.weight(.bold))
                     .foregroundStyle(.white)
 
-                if selectedDayDoses.count > 3 {
+                if selectedDayDoses.count > 4 {
                     Text("\(selectedDayDoses.count) total")
                         .font(.system(size: 10, weight: .bold))
                         .padding(.horizontal, 7)
@@ -710,7 +709,7 @@ struct ContentView: View {
             }
 
             if selectedDayDoses.isEmpty {
-                VStack(spacing: 6) {
+                VStack(spacing: 8) {
                     Image(systemName: "calendar.badge.clock")
                         .font(.title2)
                         .foregroundStyle(.mint)
@@ -718,31 +717,25 @@ struct ContentView: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.white)
                     Text("Tap Medications below to manage your schedule.")
-                        .font(.caption2)
+                        .font(.caption)
                         .foregroundStyle(.white.opacity(0.75))
                 }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 16)
-                .background(.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            } else if selectedDayDoses.count > 3 {
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            } else {
                 ScrollView(.vertical, showsIndicators: true) {
-                    VStack(spacing: 6) {
+                    VStack(spacing: 8) {
                         ForEach(selectedDayDoses) { dose in
                             doseRow(dose)
                         }
                     }
                     .padding(.trailing, 2)
                 }
-                .frame(height: 162)
-            } else {
-                VStack(spacing: 6) {
-                    ForEach(selectedDayDoses) { dose in
-                        doseRow(dose)
-                    }
-                }
+                .scrollBounceBehavior(.basedOnSize)
             }
         }
         .padding(14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
@@ -767,6 +760,7 @@ struct ContentView: View {
             insurancePlansCard
             medicationsManagementCard
         }
+        .fixedSize(horizontal: false, vertical: true)
         .padding(.top, 2)
     }
 
@@ -875,36 +869,36 @@ struct ContentView: View {
         return Button {
             toggleDose(dose, currentlyTaken: isTaken)
         } label: {
-            HStack(spacing: 12) {
+            HStack(spacing: 14) {
                 ZStack {
                     Circle()
                         .fill(isTaken ? Color.mint : Color.white.opacity(0.1))
-                        .frame(width: 26, height: 26)
+                        .frame(width: 30, height: 30)
                     if isTaken {
                         Image(systemName: "checkmark")
-                            .font(.system(size: 11, weight: .bold))
+                            .font(.system(size: 12, weight: .bold))
                             .foregroundStyle(Color(red: 0.04, green: 0.08, blue: 0.12))
                     }
                 }
                 .accessibilityLabel(isTaken ? "Mark dose as not taken" : "Mark dose as taken")
 
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
                         Text(dose.medication.name)
-                            .font(.subheadline.weight(.semibold))
+                            .font(.callout.weight(.semibold))
                             .foregroundStyle(isTaken ? .white.opacity(0.55) : .white)
                             .strikethrough(isTaken, color: .white.opacity(0.55))
                             .lineLimit(1)
 
                         if dose.medication.isACAPreventive {
-                            HStack(spacing: 2) {
+                            HStack(spacing: 3) {
                                 Image(systemName: "shield.checkmark.fill")
-                                    .font(.system(size: 7))
+                                    .font(.system(size: 8))
                                 Text("$0 ACA")
-                                    .font(.system(size: 8, weight: .bold))
+                                    .font(.system(size: 9, weight: .bold))
                             }
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 1.5)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
                             .background(.mint.opacity(0.2), in: Capsule())
                             .foregroundStyle(.mint)
                         }
@@ -912,11 +906,11 @@ struct ContentView: View {
 
                     HStack(spacing: 5) {
                         Image(systemName: dose.time.symbol)
-                            .font(.system(size: 10))
+                            .font(.caption2)
                         Text("\(dose.time.title) • \(dose.time.displayTime)")
-                            .font(.caption2.weight(.medium))
+                            .font(.caption.weight(.medium))
                     }
-                    .foregroundStyle(.white.opacity(0.7))
+                    .foregroundStyle(.white.opacity(0.75))
                 }
 
                 Spacer(minLength: 4)
@@ -925,19 +919,19 @@ struct ContentView: View {
                     selectedMedication = dose.medication
                 } label: {
                     Image(systemName: "pencil.circle")
-                        .font(.body)
+                        .font(.title3)
                         .foregroundStyle(.white.opacity(0.45))
-                        .frame(width: 30, height: 30)
+                        .frame(width: 32, height: 32)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Edit \(dose.medication.name)")
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .background(isTaken ? .white.opacity(0.04) : .white.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            .background(isTaken ? .white.opacity(0.04) : .white.opacity(0.08), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .stroke(isTaken ? .white.opacity(0.05) : .white.opacity(0.1), lineWidth: 1)
             )
         }
