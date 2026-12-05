@@ -10,6 +10,7 @@ enum DayAdherenceStatus {
 }
 
 struct ContentView: View {
+    @Environment(\.scenePhase) private var scenePhase
     @State private var medications: [Medication] = MedicationStore.load([Medication].self, key: "medications")
     @State private var doseLogs: [DoseLog] = MedicationStore.load([DoseLog].self, key: "doseLogs")
     @State private var notificationStatus = ""
@@ -21,6 +22,23 @@ struct ContentView: View {
     @State private var isShowingInsurancePlans = false
     @State private var activeInsurancePlan: InsurancePlan? = InsurancePlanStore.getActivePlan()
     @State private var selectedInsightPage = 0
+    @State private var insightIsMovingForward = true
+    @State private var insightDragOffset: CGFloat = 0
+    @State private var isDraggingInsights = false
+
+    private var isInsightRotationPaused: Bool {
+        scenePhase != .active ||
+        isDraggingInsights ||
+        selectedMedication != nil ||
+        isShowingMedicationsList ||
+        isShowingMonthPicker ||
+        isShowingAdherenceHistory ||
+        isShowingInsurancePlans
+    }
+
+    private var insightRotationTrigger: String {
+        "\(selectedInsightPage)-\(isInsightRotationPaused)"
+    }
 
     private var selectedDayDoses: [ScheduledDose] {
         let weekday = Weekday.from(date: selectedDate)
@@ -102,19 +120,21 @@ struct ContentView: View {
             Color(red: 0.04, green: 0.08, blue: 0.12)
                 .ignoresSafeArea()
 
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    header
-                    dateNavigator
-                    insightsPager
-                    upcomingRefillsCard
-                    scheduleSection
-                    medicationsManagementCard
-                    insurancePlansCard
+            VStack(alignment: .leading, spacing: 10) {
+                if !notificationStatus.isEmpty {
+                    Text(notificationStatus)
+                        .font(.caption2.weight(.medium))
+                        .foregroundStyle(.mint)
+                        .transition(.opacity)
                 }
-                .padding(.horizontal, 20)
-                .padding(.vertical, 16)
+                dateNavigator
+                insightsPager
+                scheduleSection
+                bottomActionButtons
             }
+            .padding(.horizontal, 20)
+            .padding(.top, 8)
+            .padding(.bottom, 10)
         }
         .tint(.mint)
         .preferredColorScheme(.dark)
@@ -166,61 +186,29 @@ struct ContentView: View {
         .onAppear {
             activeInsurancePlan = InsurancePlanStore.getActivePlan()
         }
-    }
-
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .center) {
-                VStack(alignment: .leading, spacing: 4) {
-                    if Calendar.current.isDateInToday(selectedDate) {
-                        Text("Good \(timeOfDayGreeting)")
-                            .font(.title2.weight(.semibold))
-                            .foregroundStyle(.white)
-                        Text(Date.now.formatted(.dateTime.weekday(.wide).month(.wide).day()))
-                            .font(.caption.weight(.medium))
-                            .foregroundStyle(.white.opacity(0.85))
-                    } else {
-                        HStack(spacing: 6) {
-                            Text(selectedDate.formatted(.dateTime.weekday(.wide)))
-                                .font(.title2.weight(.semibold))
-                                .foregroundStyle(.white)
-                            if Calendar.current.isDateInYesterday(selectedDate) {
-                                Text("(Yesterday)")
-                                    .font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(.mint)
-                            } else if Calendar.current.isDateInTomorrow(selectedDate) {
-                                Text("(Tomorrow)")
-                                    .font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(.mint)
-                            }
-                        }
-                        Text(selectedDate.formatted(.dateTime.month(.wide).day().year()))
-                            .font(.caption.weight(.medium))
-                            .foregroundStyle(.white.opacity(0.85))
-                    }
-                }
+        .task(id: insightRotationTrigger) {
+            guard !isInsightRotationPaused else { return }
+            do {
+                try await Task.sleep(for: .seconds(3.8))
+            } catch {
+                return
             }
-
-            if !notificationStatus.isEmpty {
-                Text(notificationStatus)
-                    .font(.caption2.weight(.medium))
-                    .foregroundStyle(.mint)
-                    .transition(.opacity)
-            }
+            guard !Task.isCancelled, !isInsightRotationPaused else { return }
+            setInsightPage((selectedInsightPage + 1) % 3, forward: true)
         }
     }
 
     private var dateNavigator: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 8) {
             // Month & Year Header (EveryDollar style)
             HStack {
                 Button {
                     changeMonth(by: -1)
                 } label: {
                     Image(systemName: "chevron.left")
-                        .font(.body.weight(.bold))
+                        .font(.subheadline.weight(.bold))
                         .foregroundStyle(.mint)
-                        .frame(width: 36, height: 36)
+                        .frame(width: 32, height: 32)
                         .background(.white.opacity(0.08), in: Circle())
                 }
                 .accessibilityLabel("Previous month")
@@ -232,17 +220,17 @@ struct ContentView: View {
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "calendar")
-                            .font(.subheadline)
+                            .font(.caption)
                             .foregroundStyle(.mint)
                         Text(selectedDate.formatted(.dateTime.month(.wide).year()))
-                            .font(.headline.weight(.bold))
+                            .font(.subheadline.weight(.bold))
                             .foregroundStyle(.white)
                         Image(systemName: "chevron.down")
                             .font(.caption2.weight(.bold))
                             .foregroundStyle(.mint)
                     }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
                     .background(.white.opacity(0.08), in: Capsule())
                     .overlay(
                         Capsule()
@@ -257,9 +245,9 @@ struct ContentView: View {
                     changeMonth(by: 1)
                 } label: {
                     Image(systemName: "chevron.right")
-                        .font(.body.weight(.bold))
+                        .font(.subheadline.weight(.bold))
                         .foregroundStyle(.mint)
-                        .frame(width: 36, height: 36)
+                        .frame(width: 32, height: 32)
                         .background(.white.opacity(0.08), in: Circle())
                 }
                 .accessibilityLabel("Next month")
@@ -271,9 +259,9 @@ struct ContentView: View {
                     changeDay(by: -1)
                 } label: {
                     Image(systemName: "chevron.left")
-                        .font(.subheadline.weight(.bold))
+                        .font(.caption.weight(.bold))
                         .foregroundStyle(.white.opacity(0.85))
-                        .frame(width: 28, height: 60)
+                        .frame(width: 26, height: 52)
                         .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
                 .accessibilityLabel("Previous day")
@@ -291,27 +279,27 @@ struct ContentView: View {
                                         selectedDate = Calendar.current.startOfDay(for: date)
                                     }
                                 } label: {
-                                    VStack(spacing: 4) {
+                                    VStack(spacing: 3) {
                                         Text(date.formatted(.dateTime.weekday(.narrow)))
-                                            .font(.system(size: 11, weight: .semibold))
+                                            .font(.system(size: 10, weight: .semibold))
                                             .foregroundStyle(isSelected ? Color(red: 0.04, green: 0.08, blue: 0.12) : .white.opacity(0.6))
 
                                         Text(date.formatted(.dateTime.day()))
-                                            .font(.system(size: 15, weight: isSelected ? .bold : .semibold))
+                                            .font(.system(size: 14, weight: isSelected ? .bold : .semibold))
                                             .foregroundStyle(isSelected ? Color(red: 0.04, green: 0.08, blue: 0.12) : .white)
 
                                         Circle()
                                             .fill(statusColor(for: status, isSelected: isSelected))
-                                            .frame(width: 5, height: 5)
+                                            .frame(width: 4, height: 4)
                                             .opacity(status == .noneScheduled ? 0 : 1)
                                     }
-                                    .frame(width: 42, height: 60)
+                                    .frame(width: 40, height: 52)
                                     .background(
-                                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                        RoundedRectangle(cornerRadius: 12, style: .continuous)
                                             .fill(isSelected ? Color.mint : (isToday ? Color.white.opacity(0.12) : Color.white.opacity(0.05)))
                                     )
                                     .overlay(
-                                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                        RoundedRectangle(cornerRadius: 12, style: .continuous)
                                             .stroke(isToday && !isSelected ? Color.mint.opacity(0.6) : Color.white.opacity(0.06), lineWidth: isToday && !isSelected ? 1.5 : 1)
                                     )
                                 }
@@ -336,15 +324,15 @@ struct ContentView: View {
                     changeDay(by: 1)
                 } label: {
                     Image(systemName: "chevron.right")
-                        .font(.subheadline.weight(.bold))
+                        .font(.caption.weight(.bold))
                         .foregroundStyle(.white.opacity(0.85))
-                        .frame(width: 28, height: 60)
+                        .frame(width: 26, height: 52)
                         .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
                 .accessibilityLabel("Next day")
             }
         }
-        .padding(14)
+        .padding(10)
         .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
@@ -353,71 +341,129 @@ struct ContentView: View {
     }
 
     private var insightsPager: some View {
-        VStack(spacing: 8) {
-            TabView(selection: $selectedInsightPage) {
-                monthlyAdherenceBanner
-                    .tag(0)
-
-                progressCard
-                    .tag(1)
+        VStack(spacing: 6) {
+            ZStack {
+                Group {
+                    switch selectedInsightPage {
+                    case 0:
+                        monthlyAdherenceBanner
+                    case 1:
+                        progressCard
+                    default:
+                        upcomingRefillsCard
+                    }
+                }
+                .id(selectedInsightPage)
+                .offset(x: insightDragOffset * 0.3)
+                .transition(
+                    .asymmetric(
+                        insertion: .move(edge: insightIsMovingForward ? .trailing : .leading)
+                            .combined(with: .opacity)
+                            .combined(with: .scale(scale: 0.96)),
+                        removal: .move(edge: insightIsMovingForward ? .leading : .trailing)
+                            .combined(with: .opacity)
+                            .combined(with: .scale(scale: 0.96))
+                    )
+                )
             }
-            .tabViewStyle(.page(indexDisplayMode: .never))
-            .frame(height: 132)
+            .frame(height: 116)
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 20)
+                    .onChanged { value in
+                        guard abs(value.translation.width) > abs(value.translation.height) else { return }
+                        if !isDraggingInsights {
+                            isDraggingInsights = true
+                        }
+                        insightDragOffset = value.translation.width
+                    }
+                    .onEnded { value in
+                        defer {
+                            isDraggingInsights = false
+                            withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+                                insightDragOffset = 0
+                            }
+                        }
+                        guard abs(value.translation.width) > abs(value.translation.height) else { return }
+                        let projected = value.predictedEndTranslation.width
+                        if value.translation.width < -40 || projected < -80 {
+                            setInsightPage((selectedInsightPage + 1) % 3, forward: true)
+                        } else if value.translation.width > 40 || projected > 80 {
+                            setInsightPage((selectedInsightPage + 2) % 3, forward: false)
+                        }
+                    }
+            )
 
             HStack(spacing: 6) {
-                ForEach(0..<2, id: \.self) { page in
-                    Capsule()
-                        .fill(page == selectedInsightPage ? Color.mint : Color.white.opacity(0.25))
-                        .frame(width: page == selectedInsightPage ? 18 : 6, height: 6)
-                        .animation(.easeInOut(duration: 0.2), value: selectedInsightPage)
+                ForEach(0..<3, id: \.self) { page in
+                    Button {
+                        setInsightPage(page, forward: page >= selectedInsightPage)
+                    } label: {
+                        Capsule()
+                            .fill(page == selectedInsightPage ? Color.mint : Color.white.opacity(0.25))
+                            .frame(width: page == selectedInsightPage ? 18 : 6, height: 5)
+                            .animation(.spring(response: 0.45, dampingFraction: 0.82), value: selectedInsightPage)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Show insight card \(page + 1) of 3")
                 }
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Dashboard insight page \(selectedInsightPage + 1) of 2")
-            .accessibilityHint("Swipe left or right to switch between monthly adherence and daily progress")
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Dashboard insight page \(selectedInsightPage + 1) of 3")
+            .accessibilityHint("Automatically rotates every few seconds. Swipe or tap indicators to switch between monthly adherence, daily progress, and upcoming refills.")
+        }
+    }
+
+    private func setInsightPage(_ newPage: Int, forward: Bool) {
+        let wrapped = ((newPage % 3) + 3) % 3
+        guard wrapped != selectedInsightPage else { return }
+        insightIsMovingForward = forward
+        insightDragOffset = 0
+        withAnimation(.spring(response: 0.6, dampingFraction: 0.86)) {
+            selectedInsightPage = wrapped
         }
     }
 
     private var monthlyAdherenceBanner: some View {
-        HStack(spacing: 18) {
+        HStack(spacing: 16) {
             ZStack {
                 Circle()
-                    .stroke(.white.opacity(0.12), lineWidth: 10)
-                    .frame(width: 82, height: 82)
+                    .stroke(.white.opacity(0.12), lineWidth: 8)
+                    .frame(width: 72, height: 72)
 
                 Circle()
                     .trim(from: 0, to: CGFloat(monthlyAdherenceData.percentage) / 100)
                     .stroke(
                         Color.mint,
-                        style: StrokeStyle(lineWidth: 10, lineCap: .round)
+                        style: StrokeStyle(lineWidth: 8, lineCap: .round)
                     )
                     .rotationEffect(.degrees(-90))
-                    .frame(width: 82, height: 82)
+                    .frame(width: 72, height: 72)
 
                 VStack(spacing: 0) {
                     Text("\(monthlyAdherenceData.percentage)%")
-                        .font(.headline.weight(.bold))
+                        .font(.subheadline.weight(.bold))
                         .foregroundStyle(.white)
                     Text("adherence")
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(.system(size: 9, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.8))
                 }
             }
 
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text("\(selectedDate.formatted(.dateTime.month(.wide))) Adherence")
                     .font(.headline.weight(.bold))
                     .foregroundStyle(.white)
 
                 Text(monthlyAdherenceData.subtitle)
-                    .font(.subheadline.weight(.medium))
+                    .font(.caption.weight(.medium))
                     .foregroundStyle(.white.opacity(0.9))
 
                 if Calendar.current.isDateInToday(selectedDate) {
                     Text("Keep building your consistency")
-                        .font(.caption)
+                        .font(.caption2)
                         .foregroundStyle(.mint)
-                        .lineLimit(2)
+                        .lineLimit(1)
                 } else {
                     Button {
                         withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
@@ -430,8 +476,8 @@ struct ContentView: View {
                             Text("Today")
                                 .font(.caption2.weight(.bold))
                         }
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 4)
                         .background(Color.mint.opacity(0.2), in: Capsule())
                         .overlay(Capsule().stroke(Color.mint.opacity(0.4), lineWidth: 1))
                         .foregroundStyle(Color.mint)
@@ -443,15 +489,15 @@ struct ContentView: View {
             Spacer(minLength: 0)
 
             Image(systemName: "calendar")
-                .font(.system(size: 14, weight: .semibold))
+                .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.4))
                 .padding(.trailing, 2)
         }
         .contentShape(Rectangle())
-        .padding(20)
-        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .padding(16)
+        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
                 .stroke(.white.opacity(0.12), lineWidth: 1)
         )
     }
@@ -460,33 +506,33 @@ struct ContentView: View {
         Button {
             isShowingAdherenceHistory = true
         } label: {
-            HStack(spacing: 18) {
+            HStack(spacing: 16) {
                 ZStack {
                     Circle()
-                        .stroke(.white.opacity(0.12), lineWidth: 10)
-                        .frame(width: 82, height: 82)
+                        .stroke(.white.opacity(0.12), lineWidth: 8)
+                        .frame(width: 72, height: 72)
 
                     Circle()
                         .trim(from: 0, to: CGFloat(adherencePercentage) / 100)
                         .stroke(
                             Color.mint,
-                            style: StrokeStyle(lineWidth: 10, lineCap: .round)
+                            style: StrokeStyle(lineWidth: 8, lineCap: .round)
                         )
                         .rotationEffect(.degrees(-90))
-                        .frame(width: 82, height: 82)
+                        .frame(width: 72, height: 72)
                         .animation(.spring(response: 0.5, dampingFraction: 0.8), value: adherencePercentage)
 
                     VStack(spacing: 0) {
                         Text("\(adherencePercentage)%")
-                            .font(.headline.weight(.bold))
+                            .font(.subheadline.weight(.bold))
                             .foregroundStyle(.white)
                         Text("done")
-                            .font(.system(size: 10, weight: .semibold))
+                            .font(.system(size: 9, weight: .semibold))
                             .foregroundStyle(.white.opacity(0.8))
                     }
                 }
 
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
                         Text(progressCardTitle)
                             .font(.headline.weight(.bold))
@@ -509,27 +555,27 @@ struct ContentView: View {
                     }
 
                     Text("\(takenForSelectedDateCount) of \(selectedDayDoses.count) doses logged")
-                        .font(.subheadline.weight(.medium))
+                        .font(.caption.weight(.medium))
                         .foregroundStyle(.white.opacity(0.9))
 
                     Text(progressEncouragement)
-                        .font(.caption)
+                        .font(.caption2)
                         .foregroundStyle(.mint)
-                        .lineLimit(2)
+                        .lineLimit(1)
                 }
 
                 Spacer(minLength: 0)
 
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.4))
                     .padding(.trailing, 2)
             }
             .contentShape(Rectangle())
-            .padding(20)
-            .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .padding(16)
+            .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
                     .stroke(.white.opacity(0.12), lineWidth: 1)
             )
         }
@@ -581,61 +627,84 @@ struct ContentView: View {
                 isShowingMedicationsList = true
             }
         } label: {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(spacing: 12) {
-                    Image(systemName: "calendar.badge.clock")
-                        .font(.title3.weight(.semibold))
-                        .foregroundStyle(.mint)
-                        .frame(width: 44, height: 44)
-                        .background(.mint.opacity(0.15), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("Refills")
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(.mint)
-                            .textCase(.uppercase)
-                            .tracking(0.8)
-
-                        Text(refillMedications.isEmpty ? "Stay ahead of your next pickup" : "Your next medication pickups")
-                            .font(.headline.weight(.bold))
-                            .foregroundStyle(.white)
-                    }
-
-                    Spacer(minLength: 0)
-
-                    Image(systemName: "chevron.right")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(.white.opacity(0.45))
-                }
-
+            Group {
                 if refillMedications.isEmpty {
-                    HStack(spacing: 10) {
-                        Image(systemName: "plus.circle.fill")
+                    HStack(spacing: 16) {
+                        Image(systemName: "calendar.badge.clock")
+                            .font(.title3.weight(.semibold))
                             .foregroundStyle(.mint)
-                        Text("Add a next refill date to keep your medication routine on track.")
-                            .font(.subheadline.weight(.medium))
-                            .foregroundStyle(.white.opacity(0.8))
-                            .multilineTextAlignment(.leading)
-                    }
-                } else {
-                    VStack(spacing: 10) {
-                        ForEach(Array(refillMedications.prefix(3))) { medication in
-                            refillRow(medication)
+                            .frame(width: 52, height: 52)
+                            .background(.mint.opacity(0.15), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Upcoming Refills")
+                                .font(.headline.weight(.bold))
+                                .foregroundStyle(.white)
+
+                            Text("Stay ahead of your next pickup")
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(.white.opacity(0.9))
+
+                            HStack(spacing: 4) {
+                                Image(systemName: "plus.circle.fill")
+                                    .font(.caption2)
+                                Text("Tap to add a refill date")
+                                    .font(.caption2)
+                            }
+                            .foregroundStyle(.mint)
                         }
 
-                        if refillMedications.count > 3 {
-                            Text("+\(refillMedications.count - 3) more refill\(refillMedications.count - 3 == 1 ? "" : "s")")
+                        Spacer(minLength: 0)
+
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.4))
+                            .padding(.trailing, 2)
+                    }
+                } else {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 8) {
+                            Image(systemName: "calendar.badge.clock")
                                 .font(.caption.weight(.semibold))
-                                .foregroundStyle(.white.opacity(0.55))
-                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .foregroundStyle(.mint)
+                                .frame(width: 28, height: 28)
+                                .background(.mint.opacity(0.15), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+
+                            Text("Upcoming Refills")
+                                .font(.headline.weight(.bold))
+                                .foregroundStyle(.white)
+
+                            if refillMedications.count > 2 {
+                                Text("+\(refillMedications.count - 2) more")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(Color.mint.opacity(0.2), in: Capsule())
+                                    .foregroundStyle(.mint)
+                            }
+
+                            Spacer(minLength: 0)
+
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(.white.opacity(0.4))
+                                .padding(.trailing, 2)
+                        }
+
+                        VStack(spacing: 4) {
+                            ForEach(Array(refillMedications.prefix(2))) { medication in
+                                refillRow(medication)
+                            }
                         }
                     }
                 }
             }
-            .padding(18)
-            .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .frame(maxWidth: .infinity, minHeight: 72, alignment: .leading)
+            .contentShape(Rectangle())
+            .padding(16)
+            .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
                     .stroke(.white.opacity(0.12), lineWidth: 1)
             )
         }
@@ -645,10 +714,10 @@ struct ContentView: View {
     }
 
     private func refillRow(_ medication: Medication) -> some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
             Circle()
                 .fill(refillColor(for: medication))
-                .frame(width: 8, height: 8)
+                .frame(width: 7, height: 7)
 
             Text(medication.name)
                 .font(.subheadline.weight(.semibold))
@@ -658,11 +727,11 @@ struct ContentView: View {
             Spacer(minLength: 8)
 
             if let date = medication.nextRefillDate {
-                VStack(alignment: .trailing, spacing: 2) {
+                HStack(spacing: 4) {
                     Text(refillStatus(for: date))
                         .font(.caption.weight(.bold))
                         .foregroundStyle(refillColor(for: medication))
-                    Text(date.formatted(.dateTime.month(.abbreviated).day()))
+                    Text("• \(date.formatted(.dateTime.month(.abbreviated).day()))")
                         .font(.caption2.weight(.medium))
                         .foregroundStyle(.white.opacity(0.6))
                 }
@@ -700,39 +769,61 @@ struct ContentView: View {
     }
 
     private var scheduleSection: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
                 Text(scheduleSectionTitle)
-                    .font(.title3.weight(.bold))
+                    .font(.headline.weight(.bold))
                     .foregroundStyle(.white)
+
+                if selectedDayDoses.count > 4 {
+                    Text("\(selectedDayDoses.count) total")
+                        .font(.system(size: 10, weight: .bold))
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
+                        .background(Color.mint.opacity(0.18), in: Capsule())
+                        .foregroundStyle(.mint)
+                }
+
                 Spacer()
+
                 Text(Weekday.from(date: selectedDate).accessibilityName)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.caption.weight(.semibold))
                     .foregroundStyle(.mint)
             }
 
             if selectedDayDoses.isEmpty {
-                VStack(spacing: 12) {
+                VStack(spacing: 8) {
                     Image(systemName: "calendar.badge.clock")
-                        .font(.system(size: 38))
+                        .font(.title2)
                         .foregroundStyle(.mint)
-                        .padding(.top, 16)
                     Text("No doses scheduled for this day")
-                        .font(.headline.weight(.semibold))
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.white)
-                    Text("Tap 'Meds' above to manage your schedule and days.")
+                    Text("Tap Medications below to manage your schedule.")
                         .font(.caption)
-                        .foregroundStyle(.white.opacity(0.8))
+                        .foregroundStyle(.white.opacity(0.75))
                 }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 28)
-                .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             } else {
-                ForEach(selectedDayDoses) { dose in
-                    doseRow(dose)
+                ScrollView(.vertical, showsIndicators: true) {
+                    VStack(spacing: 8) {
+                        ForEach(selectedDayDoses) { dose in
+                            doseRow(dose)
+                        }
+                    }
+                    .padding(.trailing, 2)
                 }
+                .scrollBounceBehavior(.basedOnSize)
             }
         }
+        .padding(14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .stroke(.white.opacity(0.08), lineWidth: 1)
+        )
     }
 
     private var scheduleSectionTitle: String {
@@ -747,188 +838,109 @@ struct ContentView: View {
         }
     }
 
-    private var insurancePlansCard: some View {
-        Button {
-            isShowingInsurancePlans = true
-        } label: {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 12) {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(Color.mint.opacity(0.15))
-                            .frame(width: 44, height: 44)
-                        
-                        Image(systemName: "shield.checkered")
-                            .font(.system(size: 20, weight: .semibold))
-                            .foregroundStyle(Color.mint)
-                    }
-                    
-                    VStack(alignment: .leading, spacing: 3) {
-                        HStack(spacing: 6) {
-                            Text("Insurance & Copays")
-                                .font(.caption.weight(.bold))
-                                .foregroundStyle(.mint)
-                                .textCase(.uppercase)
-                                .tracking(0.8)
-                            
-                            if let plan = activeInsurancePlan {
-                                Text(plan.metalLevel)
-                                    .font(.system(size: 9, weight: .bold))
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 2)
-                                    .background(Color.mint.opacity(0.2), in: Capsule())
-                                    .foregroundStyle(.mint)
-                            }
-                        }
-                        
-                        if let plan = activeInsurancePlan {
-                            Text(plan.planName)
-                                .font(.headline.weight(.bold))
-                                .foregroundStyle(.white)
-                                .lineLimit(1)
-                        } else {
-                            Text("Manage Insurance Plans")
-                                .font(.headline.weight(.bold))
-                                .foregroundStyle(.white)
-                        }
-                    }
-                    
-                    Spacer(minLength: 0)
-                    
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.4))
-                }
-                
-                if let plan = activeInsurancePlan {
-                    HStack(spacing: 8) {
-                        HStack(spacing: 4) {
-                            Image(systemName: "checkmark.seal.fill")
-                                .font(.system(size: 10))
-                            Text("$0 ACA Protected")
-                                .font(.system(size: 11, weight: .semibold))
-                        }
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 5)
-                        .background(Color.mint.opacity(0.15), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                        .foregroundStyle(Color.mint)
-                        
-                        HStack(spacing: 4) {
-                            Text("Generic:")
-                                .font(.system(size: 10, weight: .medium))
-                                .foregroundStyle(.white.opacity(0.6))
-                            Text(plan.formattedGenericCopay)
-                                .font(.system(size: 11, weight: .bold))
-                                .foregroundStyle(.white)
-                        }
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 5)
-                        .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                        
-                        Spacer()
-                        
-                        Text(plan.insuranceName)
-                            .font(.caption2)
-                            .foregroundStyle(.white.opacity(0.5))
-                            .lineLimit(1)
-                    }
-                } else {
-                    HStack(spacing: 8) {
-                        HStack(spacing: 4) {
-                            Image(systemName: "sparkles")
-                                .font(.system(size: 10))
-                            Text("Auto-Sync Pricing")
-                                .font(.system(size: 11, weight: .semibold))
-                        }
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 5)
-                        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                        .foregroundStyle(.white.opacity(0.8))
-                        
-                        Text("Connect insurance to auto-sync copays")
-                            .font(.caption2)
-                            .foregroundStyle(.white.opacity(0.5))
-                            .lineLimit(1)
-                    }
-                }
-            }
-            .contentShape(Rectangle())
-            .padding(18)
-            .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .stroke(.white.opacity(0.12), lineWidth: 1)
-            )
+    private var bottomActionButtons: some View {
+        HStack(spacing: 14) {
+            insurancePlansCard
+            medicationsManagementCard
         }
-        .buttonStyle(CardPressButtonStyle())
-        .accessibilityLabel(activeInsurancePlan != nil ? "Insurance plan: \(activeInsurancePlan!.planName)" : "Manage insurance plans")
-        .accessibilityHint("Double tap to open insurance plans management")
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.top, 2)
+    }
+
+    private var insurancePlansCard: some View {
+        serviceActionButton(
+            symbol: "shield.checkered",
+            title: "Insurance",
+            accessibilityLabel: activeInsurancePlan.map { "Insurance plan: \($0.planName)" } ?? "Manage insurance plans",
+            accessibilityHint: "Double tap to open insurance plans management"
+        ) {
+            isShowingInsurancePlans = true
+        }
     }
 
     private var medicationsManagementCard: some View {
-        Button {
+        serviceActionButton(
+            symbol: "pills.fill",
+            title: "Medications",
+            accessibilityLabel: "Manage medications, \(medications.count) active",
+            accessibilityHint: "Double tap to open medication management"
+        ) {
             isShowingMedicationsList = true
-        } label: {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 12) {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(Color.mint.opacity(0.15))
-                            .frame(width: 44, height: 44)
-
-                        Image(systemName: "pills.fill")
-                            .font(.system(size: 20, weight: .semibold))
-                            .foregroundStyle(Color.mint)
-                    }
-
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("Medication Schedule")
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(.mint)
-                            .textCase(.uppercase)
-                            .tracking(0.8)
-
-                        Text("Manage Medications")
-                            .font(.headline.weight(.bold))
-                            .foregroundStyle(.white)
-                    }
-
-                    Spacer(minLength: 0)
-
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.4))
-                }
-
-                HStack(spacing: 8) {
-                    HStack(spacing: 4) {
-                        Image(systemName: medications.isEmpty ? "plus.circle.fill" : "checkmark.circle.fill")
-                            .font(.system(size: 10))
-                        Text(medications.isEmpty ? "Add your first medication" : "\(medications.count) active")
-                            .font(.system(size: 11, weight: .semibold))
-                    }
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 5)
-                    .background(Color.mint.opacity(0.15), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    .foregroundStyle(Color.mint)
-
-                    Text(medications.isEmpty ? "Set reminders and your daily routine" : "Update reminders, schedules, and costs")
-                        .font(.caption2)
-                        .foregroundStyle(.white.opacity(0.5))
-                        .lineLimit(1)
-                }
-            }
-            .contentShape(Rectangle())
-            .padding(18)
-            .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .stroke(.white.opacity(0.12), lineWidth: 1)
-            )
         }
-        .buttonStyle(CardPressButtonStyle())
-        .accessibilityLabel("Manage medications, \(medications.count) active")
-        .accessibilityHint("Double tap to open medication management")
+    }
+
+    private func serviceActionButton(
+        symbol: String,
+        title: String,
+        accessibilityLabel: String,
+        accessibilityHint: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            VStack(spacing: 8) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [Color.mint.opacity(0.24), Color.mint.opacity(0.10)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        .frame(width: 48, height: 48)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .strokeBorder(Color.mint.opacity(0.32), lineWidth: 1)
+                        )
+                        .shadow(color: Color.mint.opacity(0.2), radius: 6, x: 0, y: 3)
+
+                    Image(systemName: symbol)
+                        .font(.system(size: 22, weight: .semibold))
+                        .foregroundStyle(Color.mint)
+                }
+
+                Text(title)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.white.opacity(0.92))
+                    .lineLimit(1)
+            }
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [
+                                Color(red: 0.11, green: 0.17, blue: 0.24),
+                                Color(red: 0.06, green: 0.10, blue: 0.16)
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [
+                                Color.white.opacity(0.28),
+                                Color.white.opacity(0.08),
+                                Color.black.opacity(0.25)
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 1.25
+                    )
+            )
+            .aspectRatio(1.65, contentMode: .fit)
+            .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        }
+        .buttonStyle(SquareDepthButtonStyle())
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(accessibilityLabel)
+        .accessibilityHint(accessibilityHint)
     }
 
     private func doseRow(_ dose: ScheduledDose) -> some View {
@@ -941,30 +953,26 @@ struct ContentView: View {
         return Button {
             toggleDose(dose, currentlyTaken: isTaken)
         } label: {
-            HStack(spacing: 16) {
-                Button {
-                    toggleDose(dose, currentlyTaken: isTaken)
-                } label: {
-                    ZStack {
-                        Circle()
-                            .fill(isTaken ? Color.mint : Color.white.opacity(0.1))
-                            .frame(width: 32, height: 32)
-                        if isTaken {
-                            Image(systemName: "checkmark")
-                                .font(.caption.weight(.bold))
-                                .foregroundStyle(Color(red: 0.04, green: 0.08, blue: 0.12))
-                        }
+            HStack(spacing: 14) {
+                ZStack {
+                    Circle()
+                        .fill(isTaken ? Color.mint : Color.white.opacity(0.1))
+                        .frame(width: 30, height: 30)
+                    if isTaken {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(Color(red: 0.04, green: 0.08, blue: 0.12))
                     }
                 }
-                .buttonStyle(.plain)
                 .accessibilityLabel(isTaken ? "Mark dose as not taken" : "Mark dose as taken")
 
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 6) {
                         Text(dose.medication.name)
-                            .font(.headline.weight(.semibold))
+                            .font(.callout.weight(.semibold))
                             .foregroundStyle(isTaken ? .white.opacity(0.55) : .white)
                             .strikethrough(isTaken, color: .white.opacity(0.55))
+                            .lineLimit(1)
 
                         if dose.medication.isACAPreventive {
                             HStack(spacing: 3) {
@@ -980,7 +988,7 @@ struct ContentView: View {
                         }
                     }
 
-                    HStack(spacing: 6) {
+                    HStack(spacing: 5) {
                         Image(systemName: dose.time.symbol)
                             .font(.caption2)
                         Text("\(dose.time.title) • \(dose.time.displayTime)")
@@ -989,35 +997,29 @@ struct ContentView: View {
                     .foregroundStyle(.white.opacity(0.75))
                 }
 
-                Spacer()
+                Spacer(minLength: 4)
 
                 Button {
                     selectedMedication = dose.medication
                 } label: {
                     Image(systemName: "pencil.circle")
                         .font(.title3)
-                        .foregroundStyle(.white.opacity(0.5))
+                        .foregroundStyle(.white.opacity(0.45))
+                        .frame(width: 32, height: 32)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Edit \(dose.medication.name)")
             }
-            .padding(16)
-            .background(isTaken ? .white.opacity(0.04) : .white.opacity(0.08), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            .background(isTaken ? .white.opacity(0.04) : .white.opacity(0.08), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .stroke(isTaken ? .white.opacity(0.05) : .white.opacity(0.1), lineWidth: 1)
             )
         }
         .buttonStyle(.plain)
-    }
-
-    private var timeOfDayGreeting: String {
-        let hour = Calendar.current.component(.hour, from: .now)
-        switch hour {
-        case 5..<12: return "morning"
-        case 12..<17: return "afternoon"
-        default: return "evening"
-        }
     }
 
     private func toggleDose(_ dose: ScheduledDose, currentlyTaken: Bool) {
@@ -2527,6 +2529,27 @@ struct CardPressButtonStyle: ButtonStyle {
             .scaleEffect(configuration.isPressed ? 0.985 : 1.0)
             .opacity(configuration.isPressed ? 0.85 : 1.0)
             .animation(.easeInOut(duration: 0.15), value: configuration.isPressed)
+    }
+}
+
+struct SquareDepthButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.95 : 1.0)
+            .brightness(configuration.isPressed ? -0.04 : 0)
+            .shadow(
+                color: .black.opacity(configuration.isPressed ? 0.32 : 0.5),
+                radius: configuration.isPressed ? 4 : 12,
+                x: 0,
+                y: configuration.isPressed ? 2 : 8
+            )
+            .shadow(
+                color: .black.opacity(configuration.isPressed ? 0.2 : 0.3),
+                radius: configuration.isPressed ? 1.5 : 3,
+                x: 0,
+                y: configuration.isPressed ? 1 : 2
+            )
+            .animation(.spring(response: 0.22, dampingFraction: 0.72), value: configuration.isPressed)
     }
 }
 
