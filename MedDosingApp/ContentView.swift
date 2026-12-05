@@ -106,6 +106,7 @@ struct ContentView: View {
                     header
                     dateNavigator
                     monthlyAdherenceBanner
+                    upcomingRefillsCard
                     progressCard
                     scheduleSection
                     medicationsManagementCard
@@ -520,6 +521,138 @@ struct ContentView: View {
         } else {
             return "\(remaining) scheduled for this day"
         }
+    }
+
+    private var refillMedications: [Medication] {
+        medications
+            .filter { $0.nextRefillDate != nil }
+            .sorted { ($0.nextRefillDate ?? .distantFuture) < ($1.nextRefillDate ?? .distantFuture) }
+    }
+
+    private var upcomingRefillsCard: some View {
+        Button {
+            if let firstRefill = refillMedications.first {
+                selectedMedication = firstRefill
+            } else {
+                isShowingMedicationsList = true
+            }
+        } label: {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 12) {
+                    Image(systemName: "calendar.badge.clock")
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(.mint)
+                        .frame(width: 44, height: 44)
+                        .background(.mint.opacity(0.15), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Refills")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(.mint)
+                            .textCase(.uppercase)
+                            .tracking(0.8)
+
+                        Text(refillMedications.isEmpty ? "Stay ahead of your next pickup" : "Your next medication pickups")
+                            .font(.headline.weight(.bold))
+                            .foregroundStyle(.white)
+                    }
+
+                    Spacer(minLength: 0)
+
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(.white.opacity(0.45))
+                }
+
+                if refillMedications.isEmpty {
+                    HStack(spacing: 10) {
+                        Image(systemName: "plus.circle.fill")
+                            .foregroundStyle(.mint)
+                        Text("Add a next refill date to keep your medication routine on track.")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.white.opacity(0.8))
+                            .multilineTextAlignment(.leading)
+                    }
+                } else {
+                    VStack(spacing: 10) {
+                        ForEach(Array(refillMedications.prefix(3))) { medication in
+                            refillRow(medication)
+                        }
+
+                        if refillMedications.count > 3 {
+                            Text("+\(refillMedications.count - 3) more refill\(refillMedications.count - 3 == 1 ? "" : "s")")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.white.opacity(0.55))
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                }
+            }
+            .padding(18)
+            .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .stroke(.white.opacity(0.12), lineWidth: 1)
+            )
+        }
+        .buttonStyle(CardPressButtonStyle())
+        .accessibilityLabel(refillMedications.isEmpty ? "Add refill dates" : "\(refillMedications.count) upcoming medication refills")
+        .accessibilityHint("Double tap to manage medication refill dates")
+    }
+
+    private func refillRow(_ medication: Medication) -> some View {
+        HStack(spacing: 10) {
+            Circle()
+                .fill(refillColor(for: medication))
+                .frame(width: 8, height: 8)
+
+            Text(medication.name)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+
+            Spacer(minLength: 8)
+
+            if let date = medication.nextRefillDate {
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(refillStatus(for: date))
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(refillColor(for: medication))
+                    Text(date.formatted(.dateTime.month(.abbreviated).day()))
+                        .font(.caption2.weight(.medium))
+                        .foregroundStyle(.white.opacity(0.6))
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func refillStatus(for date: Date) -> String {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: .now)
+        let refillDay = calendar.startOfDay(for: date)
+        let days = calendar.dateComponents([.day], from: today, to: refillDay).day ?? 0
+
+        if days < 0 {
+            let overdueDays = abs(days)
+            return "Overdue \(overdueDays)d"
+        } else if days == 0 {
+            return "Due today"
+        } else if days == 1 {
+            return "Due tomorrow"
+        } else {
+            return "Due in \(days)d"
+        }
+    }
+
+    private func refillColor(for medication: Medication) -> Color {
+        guard let date = medication.nextRefillDate else { return .mint }
+        let days = Calendar.current.dateComponents(
+            [.day],
+            from: Calendar.current.startOfDay(for: .now),
+            to: Calendar.current.startOfDay(for: date)
+        ).day ?? 0
+        return days <= 3 ? .orange : .mint
     }
 
     private var scheduleSection: some View {
@@ -1408,6 +1541,7 @@ private struct AddMedicationSheet: View {
     @State private var selectedFrequency = 1
     @State private var selectedDays = Set(Weekday.allCases)
     @State private var selectedTimes: Set<DoseTime> = [.morning]
+    @State private var nextRefillDate: Date?
 
     init(
         initialName: String = "",
@@ -1417,6 +1551,7 @@ private struct AddMedicationSheet: View {
         self.onSave = onSave
         _medicationName = State(initialValue: initialName)
         _monthlyCost = State(initialValue: initialCost)
+        _nextRefillDate = State(initialValue: nil)
     }
 
     var body: some View {
@@ -1454,6 +1589,8 @@ private struct AddMedicationSheet: View {
 
                         // Monthly Cost Editor (defaults to $0.00)
                         MedicationCostEditor(monthlyCost: $monthlyCost, medicationName: medicationName)
+
+                        RefillDatePickerSection(nextRefillDate: $nextRefillDate)
 
                         // Daily frequency
                         VStack(alignment: .leading, spacing: 14) {
@@ -1564,7 +1701,8 @@ private struct AddMedicationSheet: View {
                             name: medicationName.trimmingCharacters(in: .whitespacesAndNewlines),
                             days: selectedDays,
                             times: selectedTimes,
-                            monthlyCost: monthlyCost
+                            monthlyCost: monthlyCost,
+                            nextRefillDate: nextRefillDate
                         )
                         onSave(medication)
                         dismiss()
@@ -1602,6 +1740,7 @@ private struct MedicationEditorView: View {
     @State private var monthlyCost: Double
     @State private var selectedTimes: Set<DoseTime>
     @State private var selectedDays: Set<Weekday>
+    @State private var nextRefillDate: Date?
     @State private var isShowingDeleteConfirmation = false
 
     init(
@@ -1616,6 +1755,7 @@ private struct MedicationEditorView: View {
         _monthlyCost = State(initialValue: medication.monthlyCost)
         _selectedTimes = State(initialValue: medication.times)
         _selectedDays = State(initialValue: medication.days)
+        _nextRefillDate = State(initialValue: medication.nextRefillDate)
     }
 
     private var canSave: Bool {
@@ -1642,6 +1782,8 @@ private struct MedicationEditorView: View {
 
                         // Monthly Cost Section (shows $0 default or ACA benefit)
                         MedicationCostEditor(monthlyCost: $monthlyCost, medicationName: name)
+
+                        RefillDatePickerSection(nextRefillDate: $nextRefillDate)
 
                         MedicationScheduleEditor(selectedTimes: $selectedTimes)
                         MedicationDaysEditor(selectedDays: $selectedDays)
@@ -1681,7 +1823,8 @@ private struct MedicationEditorView: View {
                                 name: name.trimmingCharacters(in: .whitespacesAndNewlines),
                                 days: selectedDays,
                                 times: selectedTimes,
-                                monthlyCost: monthlyCost
+                                monthlyCost: monthlyCost,
+                                nextRefillDate: nextRefillDate
                             )
                         )
                         dismiss()
@@ -2103,6 +2246,64 @@ private struct MedicationDaysEditor: View {
     }
 }
 
+
+// MARK: - Refill Date Editor
+
+private struct RefillDatePickerSection: View {
+    @Binding var nextRefillDate: Date?
+    @State private var isTrackingRefill: Bool
+
+    init(nextRefillDate: Binding<Date?>) {
+        _nextRefillDate = nextRefillDate
+        _isTrackingRefill = State(initialValue: nextRefillDate.wrappedValue != nil)
+    }
+
+    private var fallbackDate: Date {
+        Calendar.current.date(byAdding: .day, value: 30, to: .now) ?? .now
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Label("Refill tracking", systemImage: "calendar.badge.clock")
+                .font(.headline.weight(.bold))
+                .foregroundStyle(.white)
+
+            Text("We’ll keep the next pickup date visible so you can stay on schedule.")
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.white.opacity(0.78))
+
+            Toggle("Track next refill", isOn: $isTrackingRefill)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.white)
+                .tint(.mint)
+                .onChange(of: isTrackingRefill) { _, enabled in
+                    if enabled {
+                        nextRefillDate = nextRefillDate ?? fallbackDate
+                    } else {
+                        nextRefillDate = nil
+                    }
+                }
+
+            if isTrackingRefill {
+                DatePicker(
+                    "Next refill date",
+                    selection: Binding(
+                        get: { nextRefillDate ?? fallbackDate },
+                        set: { nextRefillDate = $0 }
+                    ),
+                    displayedComponents: .date
+                )
+                .datePickerStyle(.graphical)
+                .tint(.mint)
+                .foregroundStyle(.white)
+                .accessibilityHint("Choose the date you expect to pick up this medication")
+            }
+        }
+        .padding(18)
+        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+}
+
 // MARK: - Models and Persistence
 
 struct Medication: Identifiable, Codable, Equatable, Hashable {
@@ -2111,23 +2312,26 @@ struct Medication: Identifiable, Codable, Equatable, Hashable {
     var days: Set<Weekday>
     var times: Set<DoseTime>
     var monthlyCost: Double
+    var nextRefillDate: Date?
 
     init(
         id: UUID = UUID(),
         name: String,
         days: Set<Weekday>,
         times: Set<DoseTime>,
-        monthlyCost: Double = 0.0
+        monthlyCost: Double = 0.0,
+        nextRefillDate: Date? = nil
     ) {
         self.id = id
         self.name = name
         self.days = days
         self.times = times
         self.monthlyCost = monthlyCost
+        self.nextRefillDate = nextRefillDate
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, name, days, times, monthlyCost
+        case id, name, days, times, monthlyCost, nextRefillDate
     }
 
     init(from decoder: Decoder) throws {
@@ -2137,6 +2341,7 @@ struct Medication: Identifiable, Codable, Equatable, Hashable {
         days = try container.decode(Set<Weekday>.self, forKey: .days)
         times = try container.decode(Set<DoseTime>.self, forKey: .times)
         monthlyCost = try container.decodeIfPresent(Double.self, forKey: .monthlyCost) ?? 0.0
+        nextRefillDate = try container.decodeIfPresent(Date.self, forKey: .nextRefillDate)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -2146,6 +2351,7 @@ struct Medication: Identifiable, Codable, Equatable, Hashable {
         try container.encode(days, forKey: .days)
         try container.encode(times, forKey: .times)
         try container.encode(monthlyCost, forKey: .monthlyCost)
+        try container.encodeIfPresent(nextRefillDate, forKey: .nextRefillDate)
     }
 
     var frequencyLabel: String {
