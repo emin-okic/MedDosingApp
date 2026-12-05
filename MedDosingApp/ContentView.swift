@@ -102,22 +102,22 @@ struct ContentView: View {
             Color(red: 0.04, green: 0.08, blue: 0.12)
                 .ignoresSafeArea()
 
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    if !notificationStatus.isEmpty {
-                        Text(notificationStatus)
-                            .font(.caption2.weight(.medium))
-                            .foregroundStyle(.mint)
-                            .transition(.opacity)
-                    }
-                    dateNavigator
-                    insightsPager
-                    scheduleSection
-                    bottomActionButtons
+            VStack(alignment: .leading, spacing: 10) {
+                if !notificationStatus.isEmpty {
+                    Text(notificationStatus)
+                        .font(.caption2.weight(.medium))
+                        .foregroundStyle(.mint)
+                        .transition(.opacity)
                 }
-                .padding(.horizontal, 20)
-                .padding(.vertical, 16)
+                dateNavigator
+                insightsPager
+                scheduleSection
+                Spacer(minLength: 0)
+                bottomActionButtons
             }
+            .padding(.horizontal, 20)
+            .padding(.top, 8)
+            .padding(.bottom, 10)
         }
         .tint(.mint)
         .preferredColorScheme(.dark)
@@ -172,16 +172,16 @@ struct ContentView: View {
     }
 
     private var dateNavigator: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 8) {
             // Month & Year Header (EveryDollar style)
             HStack {
                 Button {
                     changeMonth(by: -1)
                 } label: {
                     Image(systemName: "chevron.left")
-                        .font(.body.weight(.bold))
+                        .font(.subheadline.weight(.bold))
                         .foregroundStyle(.mint)
-                        .frame(width: 36, height: 36)
+                        .frame(width: 32, height: 32)
                         .background(.white.opacity(0.08), in: Circle())
                 }
                 .accessibilityLabel("Previous month")
@@ -193,17 +193,17 @@ struct ContentView: View {
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "calendar")
-                            .font(.subheadline)
+                            .font(.caption)
                             .foregroundStyle(.mint)
                         Text(selectedDate.formatted(.dateTime.month(.wide).year()))
-                            .font(.headline.weight(.bold))
+                            .font(.subheadline.weight(.bold))
                             .foregroundStyle(.white)
                         Image(systemName: "chevron.down")
                             .font(.caption2.weight(.bold))
                             .foregroundStyle(.mint)
                     }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
                     .background(.white.opacity(0.08), in: Capsule())
                     .overlay(
                         Capsule()
@@ -218,9 +218,9 @@ struct ContentView: View {
                     changeMonth(by: 1)
                 } label: {
                     Image(systemName: "chevron.right")
-                        .font(.body.weight(.bold))
+                        .font(.subheadline.weight(.bold))
                         .foregroundStyle(.mint)
-                        .frame(width: 36, height: 36)
+                        .frame(width: 32, height: 32)
                         .background(.white.opacity(0.08), in: Circle())
                 }
                 .accessibilityLabel("Next month")
@@ -232,9 +232,9 @@ struct ContentView: View {
                     changeDay(by: -1)
                 } label: {
                     Image(systemName: "chevron.left")
-                        .font(.subheadline.weight(.bold))
+                        .font(.caption.weight(.bold))
                         .foregroundStyle(.white.opacity(0.85))
-                        .frame(width: 28, height: 60)
+                        .frame(width: 26, height: 52)
                         .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
                 .accessibilityLabel("Previous day")
@@ -252,27 +252,27 @@ struct ContentView: View {
                                         selectedDate = Calendar.current.startOfDay(for: date)
                                     }
                                 } label: {
-                                    VStack(spacing: 4) {
+                                    VStack(spacing: 3) {
                                         Text(date.formatted(.dateTime.weekday(.narrow)))
-                                            .font(.system(size: 11, weight: .semibold))
+                                            .font(.system(size: 10, weight: .semibold))
                                             .foregroundStyle(isSelected ? Color(red: 0.04, green: 0.08, blue: 0.12) : .white.opacity(0.6))
 
                                         Text(date.formatted(.dateTime.day()))
-                                            .font(.system(size: 15, weight: isSelected ? .bold : .semibold))
+                                            .font(.system(size: 14, weight: isSelected ? .bold : .semibold))
                                             .foregroundStyle(isSelected ? Color(red: 0.04, green: 0.08, blue: 0.12) : .white)
 
                                         Circle()
                                             .fill(statusColor(for: status, isSelected: isSelected))
-                                            .frame(width: 5, height: 5)
+                                            .frame(width: 4, height: 4)
                                             .opacity(status == .noneScheduled ? 0 : 1)
                                     }
-                                    .frame(width: 42, height: 60)
+                                    .frame(width: 40, height: 52)
                                     .background(
-                                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                        RoundedRectangle(cornerRadius: 12, style: .continuous)
                                             .fill(isSelected ? Color.mint : (isToday ? Color.white.opacity(0.12) : Color.white.opacity(0.05)))
                                     )
                                     .overlay(
-                                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                        RoundedRectangle(cornerRadius: 12, style: .continuous)
                                             .stroke(isToday && !isSelected ? Color.mint.opacity(0.6) : Color.white.opacity(0.06), lineWidth: isToday && !isSelected ? 1.5 : 1)
                                     )
                                 }
@@ -297,15 +297,15 @@ struct ContentView: View {
                     changeDay(by: 1)
                 } label: {
                     Image(systemName: "chevron.right")
-                        .font(.subheadline.weight(.bold))
+                        .font(.caption.weight(.bold))
                         .foregroundStyle(.white.opacity(0.85))
-                        .frame(width: 28, height: 60)
+                        .frame(width: 26, height: 52)
                         .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
                 .accessibilityLabel("Next day")
             }
         }
-        .padding(14)
+        .padding(10)
         .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
@@ -314,7 +314,7 @@ struct ContentView: View {
     }
 
     private var insightsPager: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 6) {
             TabView(selection: $selectedInsightPage) {
                 monthlyAdherenceBanner
                     .tag(0)
@@ -326,13 +326,13 @@ struct ContentView: View {
                     .tag(2)
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
-            .frame(height: 132)
+            .frame(height: 116)
 
             HStack(spacing: 6) {
                 ForEach(0..<3, id: \.self) { page in
                     Capsule()
                         .fill(page == selectedInsightPage ? Color.mint : Color.white.opacity(0.25))
-                        .frame(width: page == selectedInsightPage ? 18 : 6, height: 6)
+                        .frame(width: page == selectedInsightPage ? 18 : 6, height: 5)
                         .animation(.easeInOut(duration: 0.2), value: selectedInsightPage)
                 }
             }
@@ -343,45 +343,45 @@ struct ContentView: View {
     }
 
     private var monthlyAdherenceBanner: some View {
-        HStack(spacing: 18) {
+        HStack(spacing: 16) {
             ZStack {
                 Circle()
-                    .stroke(.white.opacity(0.12), lineWidth: 10)
-                    .frame(width: 82, height: 82)
+                    .stroke(.white.opacity(0.12), lineWidth: 8)
+                    .frame(width: 72, height: 72)
 
                 Circle()
                     .trim(from: 0, to: CGFloat(monthlyAdherenceData.percentage) / 100)
                     .stroke(
                         Color.mint,
-                        style: StrokeStyle(lineWidth: 10, lineCap: .round)
+                        style: StrokeStyle(lineWidth: 8, lineCap: .round)
                     )
                     .rotationEffect(.degrees(-90))
-                    .frame(width: 82, height: 82)
+                    .frame(width: 72, height: 72)
 
                 VStack(spacing: 0) {
                     Text("\(monthlyAdherenceData.percentage)%")
-                        .font(.headline.weight(.bold))
+                        .font(.subheadline.weight(.bold))
                         .foregroundStyle(.white)
                     Text("adherence")
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(.system(size: 9, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.8))
                 }
             }
 
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text("\(selectedDate.formatted(.dateTime.month(.wide))) Adherence")
                     .font(.headline.weight(.bold))
                     .foregroundStyle(.white)
 
                 Text(monthlyAdherenceData.subtitle)
-                    .font(.subheadline.weight(.medium))
+                    .font(.caption.weight(.medium))
                     .foregroundStyle(.white.opacity(0.9))
 
                 if Calendar.current.isDateInToday(selectedDate) {
                     Text("Keep building your consistency")
-                        .font(.caption)
+                        .font(.caption2)
                         .foregroundStyle(.mint)
-                        .lineLimit(2)
+                        .lineLimit(1)
                 } else {
                     Button {
                         withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
@@ -394,8 +394,8 @@ struct ContentView: View {
                             Text("Today")
                                 .font(.caption2.weight(.bold))
                         }
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 4)
                         .background(Color.mint.opacity(0.2), in: Capsule())
                         .overlay(Capsule().stroke(Color.mint.opacity(0.4), lineWidth: 1))
                         .foregroundStyle(Color.mint)
@@ -407,15 +407,15 @@ struct ContentView: View {
             Spacer(minLength: 0)
 
             Image(systemName: "calendar")
-                .font(.system(size: 14, weight: .semibold))
+                .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.4))
                 .padding(.trailing, 2)
         }
         .contentShape(Rectangle())
-        .padding(20)
-        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .padding(16)
+        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
                 .stroke(.white.opacity(0.12), lineWidth: 1)
         )
     }
@@ -424,33 +424,33 @@ struct ContentView: View {
         Button {
             isShowingAdherenceHistory = true
         } label: {
-            HStack(spacing: 18) {
+            HStack(spacing: 16) {
                 ZStack {
                     Circle()
-                        .stroke(.white.opacity(0.12), lineWidth: 10)
-                        .frame(width: 82, height: 82)
+                        .stroke(.white.opacity(0.12), lineWidth: 8)
+                        .frame(width: 72, height: 72)
 
                     Circle()
                         .trim(from: 0, to: CGFloat(adherencePercentage) / 100)
                         .stroke(
                             Color.mint,
-                            style: StrokeStyle(lineWidth: 10, lineCap: .round)
+                            style: StrokeStyle(lineWidth: 8, lineCap: .round)
                         )
                         .rotationEffect(.degrees(-90))
-                        .frame(width: 82, height: 82)
+                        .frame(width: 72, height: 72)
                         .animation(.spring(response: 0.5, dampingFraction: 0.8), value: adherencePercentage)
 
                     VStack(spacing: 0) {
                         Text("\(adherencePercentage)%")
-                            .font(.headline.weight(.bold))
+                            .font(.subheadline.weight(.bold))
                             .foregroundStyle(.white)
                         Text("done")
-                            .font(.system(size: 10, weight: .semibold))
+                            .font(.system(size: 9, weight: .semibold))
                             .foregroundStyle(.white.opacity(0.8))
                     }
                 }
 
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
                         Text(progressCardTitle)
                             .font(.headline.weight(.bold))
@@ -473,27 +473,27 @@ struct ContentView: View {
                     }
 
                     Text("\(takenForSelectedDateCount) of \(selectedDayDoses.count) doses logged")
-                        .font(.subheadline.weight(.medium))
+                        .font(.caption.weight(.medium))
                         .foregroundStyle(.white.opacity(0.9))
 
                     Text(progressEncouragement)
-                        .font(.caption)
+                        .font(.caption2)
                         .foregroundStyle(.mint)
-                        .lineLimit(2)
+                        .lineLimit(1)
                 }
 
                 Spacer(minLength: 0)
 
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.4))
                     .padding(.trailing, 2)
             }
             .contentShape(Rectangle())
-            .padding(20)
-            .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .padding(16)
+            .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
                     .stroke(.white.opacity(0.12), lineWidth: 1)
             )
         }
@@ -547,27 +547,27 @@ struct ContentView: View {
         } label: {
             Group {
                 if refillMedications.isEmpty {
-                    HStack(spacing: 18) {
+                    HStack(spacing: 16) {
                         Image(systemName: "calendar.badge.clock")
-                            .font(.title2.weight(.semibold))
+                            .font(.title3.weight(.semibold))
                             .foregroundStyle(.mint)
-                            .frame(width: 56, height: 56)
-                            .background(.mint.opacity(0.15), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .frame(width: 52, height: 52)
+                            .background(.mint.opacity(0.15), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
 
-                        VStack(alignment: .leading, spacing: 5) {
+                        VStack(alignment: .leading, spacing: 4) {
                             Text("Upcoming Refills")
                                 .font(.headline.weight(.bold))
                                 .foregroundStyle(.white)
 
                             Text("Stay ahead of your next pickup")
-                                .font(.subheadline.weight(.medium))
+                                .font(.caption.weight(.medium))
                                 .foregroundStyle(.white.opacity(0.9))
 
-                            HStack(spacing: 5) {
+                            HStack(spacing: 4) {
                                 Image(systemName: "plus.circle.fill")
                                     .font(.caption2)
                                 Text("Tap to add a refill date")
-                                    .font(.caption)
+                                    .font(.caption2)
                             }
                             .foregroundStyle(.mint)
                         }
@@ -575,18 +575,18 @@ struct ContentView: View {
                         Spacer(minLength: 0)
 
                         Image(systemName: "chevron.right")
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(.white.opacity(0.4))
                             .padding(.trailing, 2)
                     }
                 } else {
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 8) {
                             Image(systemName: "calendar.badge.clock")
-                                .font(.subheadline.weight(.semibold))
+                                .font(.caption.weight(.semibold))
                                 .foregroundStyle(.mint)
-                                .frame(width: 32, height: 32)
-                                .background(.mint.opacity(0.15), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                .frame(width: 28, height: 28)
+                                .background(.mint.opacity(0.15), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
 
                             Text("Upcoming Refills")
                                 .font(.headline.weight(.bold))
@@ -595,8 +595,8 @@ struct ContentView: View {
                             if refillMedications.count > 2 {
                                 Text("+\(refillMedications.count - 2) more")
                                     .font(.system(size: 10, weight: .bold))
-                                    .padding(.horizontal, 7)
-                                    .padding(.vertical, 3)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
                                     .background(Color.mint.opacity(0.2), in: Capsule())
                                     .foregroundStyle(.mint)
                             }
@@ -604,12 +604,12 @@ struct ContentView: View {
                             Spacer(minLength: 0)
 
                             Image(systemName: "chevron.right")
-                                .font(.system(size: 14, weight: .semibold))
+                                .font(.system(size: 13, weight: .semibold))
                                 .foregroundStyle(.white.opacity(0.4))
                                 .padding(.trailing, 2)
                         }
 
-                        VStack(spacing: 6) {
+                        VStack(spacing: 4) {
                             ForEach(Array(refillMedications.prefix(2))) { medication in
                                 refillRow(medication)
                             }
@@ -617,12 +617,12 @@ struct ContentView: View {
                     }
                 }
             }
-            .frame(maxWidth: .infinity, minHeight: 82, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: 72, alignment: .leading)
             .contentShape(Rectangle())
-            .padding(20)
-            .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .padding(16)
+            .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
                     .stroke(.white.opacity(0.12), lineWidth: 1)
             )
         }
@@ -687,39 +687,67 @@ struct ContentView: View {
     }
 
     private var scheduleSection: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
                 Text(scheduleSectionTitle)
-                    .font(.title3.weight(.bold))
+                    .font(.headline.weight(.bold))
                     .foregroundStyle(.white)
+
+                if selectedDayDoses.count > 3 {
+                    Text("\(selectedDayDoses.count) total")
+                        .font(.system(size: 10, weight: .bold))
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
+                        .background(Color.mint.opacity(0.18), in: Capsule())
+                        .foregroundStyle(.mint)
+                }
+
                 Spacer()
+
                 Text(Weekday.from(date: selectedDate).accessibilityName)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.caption.weight(.semibold))
                     .foregroundStyle(.mint)
             }
 
             if selectedDayDoses.isEmpty {
-                VStack(spacing: 12) {
+                VStack(spacing: 6) {
                     Image(systemName: "calendar.badge.clock")
-                        .font(.system(size: 38))
+                        .font(.title2)
                         .foregroundStyle(.mint)
-                        .padding(.top, 16)
                     Text("No doses scheduled for this day")
-                        .font(.headline.weight(.semibold))
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.white)
-                    Text("Tap 'Meds' above to manage your schedule and days.")
-                        .font(.caption)
-                        .foregroundStyle(.white.opacity(0.8))
+                    Text("Tap Medications below to manage your schedule.")
+                        .font(.caption2)
+                        .foregroundStyle(.white.opacity(0.75))
                 }
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 28)
-                .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .padding(.vertical, 16)
+                .background(.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            } else if selectedDayDoses.count > 3 {
+                ScrollView(.vertical, showsIndicators: true) {
+                    VStack(spacing: 6) {
+                        ForEach(selectedDayDoses) { dose in
+                            doseRow(dose)
+                        }
+                    }
+                    .padding(.trailing, 2)
+                }
+                .frame(height: 162)
             } else {
-                ForEach(selectedDayDoses) { dose in
-                    doseRow(dose)
+                VStack(spacing: 6) {
+                    ForEach(selectedDayDoses) { dose in
+                        doseRow(dose)
+                    }
                 }
             }
         }
+        .padding(14)
+        .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .stroke(.white.opacity(0.08), lineWidth: 1)
+        )
     }
 
     private var scheduleSectionTitle: String {
@@ -739,8 +767,7 @@ struct ContentView: View {
             insurancePlansCard
             medicationsManagementCard
         }
-        .padding(.top, 4)
-        .padding(.bottom, 8)
+        .padding(.top, 2)
     }
 
     private var insurancePlansCard: some View {
@@ -848,70 +875,69 @@ struct ContentView: View {
         return Button {
             toggleDose(dose, currentlyTaken: isTaken)
         } label: {
-            HStack(spacing: 16) {
-                Button {
-                    toggleDose(dose, currentlyTaken: isTaken)
-                } label: {
-                    ZStack {
-                        Circle()
-                            .fill(isTaken ? Color.mint : Color.white.opacity(0.1))
-                            .frame(width: 32, height: 32)
-                        if isTaken {
-                            Image(systemName: "checkmark")
-                                .font(.caption.weight(.bold))
-                                .foregroundStyle(Color(red: 0.04, green: 0.08, blue: 0.12))
-                        }
+            HStack(spacing: 12) {
+                ZStack {
+                    Circle()
+                        .fill(isTaken ? Color.mint : Color.white.opacity(0.1))
+                        .frame(width: 26, height: 26)
+                    if isTaken {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(Color(red: 0.04, green: 0.08, blue: 0.12))
                     }
                 }
-                .buttonStyle(.plain)
                 .accessibilityLabel(isTaken ? "Mark dose as not taken" : "Mark dose as taken")
 
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
                         Text(dose.medication.name)
-                            .font(.headline.weight(.semibold))
+                            .font(.subheadline.weight(.semibold))
                             .foregroundStyle(isTaken ? .white.opacity(0.55) : .white)
                             .strikethrough(isTaken, color: .white.opacity(0.55))
+                            .lineLimit(1)
 
                         if dose.medication.isACAPreventive {
-                            HStack(spacing: 3) {
+                            HStack(spacing: 2) {
                                 Image(systemName: "shield.checkmark.fill")
-                                    .font(.system(size: 8))
+                                    .font(.system(size: 7))
                                 Text("$0 ACA")
-                                    .font(.system(size: 9, weight: .bold))
+                                    .font(.system(size: 8, weight: .bold))
                             }
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1.5)
                             .background(.mint.opacity(0.2), in: Capsule())
                             .foregroundStyle(.mint)
                         }
                     }
 
-                    HStack(spacing: 6) {
+                    HStack(spacing: 5) {
                         Image(systemName: dose.time.symbol)
-                            .font(.caption2)
+                            .font(.system(size: 10))
                         Text("\(dose.time.title) • \(dose.time.displayTime)")
-                            .font(.caption.weight(.medium))
+                            .font(.caption2.weight(.medium))
                     }
-                    .foregroundStyle(.white.opacity(0.75))
+                    .foregroundStyle(.white.opacity(0.7))
                 }
 
-                Spacer()
+                Spacer(minLength: 4)
 
                 Button {
                     selectedMedication = dose.medication
                 } label: {
                     Image(systemName: "pencil.circle")
-                        .font(.title3)
-                        .foregroundStyle(.white.opacity(0.5))
+                        .font(.body)
+                        .foregroundStyle(.white.opacity(0.45))
+                        .frame(width: 30, height: 30)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Edit \(dose.medication.name)")
             }
-            .padding(16)
-            .background(isTaken ? .white.opacity(0.04) : .white.opacity(0.08), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(isTaken ? .white.opacity(0.04) : .white.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .stroke(isTaken ? .white.opacity(0.05) : .white.opacity(0.1), lineWidth: 1)
             )
         }
