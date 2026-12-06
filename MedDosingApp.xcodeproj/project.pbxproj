@@ -7,11 +7,15 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		C5347EA830C5D52200823964 /* DoseTimePickerOverlay+Adapters.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5347EA730C5D52200823964 /* DoseTimePickerOverlay+Adapters.swift */; };
+		C5347EAA30C5D53E00823964 /* DoseTimeField.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5347EA930C5D53E00823964 /* DoseTimeField.swift */; };
 		C558C18A3092D21D00F7C350 /* README.md in Resources */ = {isa = PBXBuildFile; fileRef = C558C1893092D21600F7C350 /* README.md */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		000000000000000000000120 /* MedDosingApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MedDosingApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		C5347EA730C5D52200823964 /* DoseTimePickerOverlay+Adapters.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DoseTimePickerOverlay+Adapters.swift"; sourceTree = "<group>"; };
+		C5347EA930C5D53E00823964 /* DoseTimeField.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DoseTimeField.swift; sourceTree = "<group>"; };
 		C558C1893092D21600F7C350 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -37,6 +41,8 @@
 			children = (
 				C558C1893092D21600F7C350 /* README.md */,
 				000000000000000000000010 /* MedDosingApp */,
+				C5347EA730C5D52200823964 /* DoseTimePickerOverlay+Adapters.swift */,
+				C5347EA930C5D53E00823964 /* DoseTimeField.swift */,
 				000000000000000000000020 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -117,6 +123,8 @@
 		000000000000000120000000 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			files = (
+				C5347EAA30C5D53E00823964 /* DoseTimeField.swift in Sources */,
+				C5347EA830C5D52200823964 /* DoseTimePickerOverlay+Adapters.swift in Sources */,
 			);
 		};
 /* End PBXSourcesBuildPhase section */
