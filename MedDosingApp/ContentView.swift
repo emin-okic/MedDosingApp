@@ -20,6 +20,7 @@ struct ContentView: View {
     @State private var isShowingMonthPicker = false
     @State private var isShowingAdherenceHistory = false
     @State private var isShowingInsurancePlans = false
+    @State private var isShowingProviderFinder = false
     @State private var activeInsurancePlan: InsurancePlan? = InsurancePlanStore.getActivePlan()
     @State private var selectedInsightPage = 0
 
@@ -29,7 +30,8 @@ struct ContentView: View {
         isShowingMedicationsList ||
         isShowingMonthPicker ||
         isShowingAdherenceHistory ||
-        isShowingInsurancePlans
+        isShowingInsurancePlans ||
+        isShowingProviderFinder
     }
 
     private var insightRotationTrigger: String {
@@ -178,6 +180,9 @@ struct ContentView: View {
                 .onDisappear {
                     activeInsurancePlan = InsurancePlanStore.getActivePlan()
                 }
+        }
+        .sheet(isPresented: $isShowingProviderFinder) {
+            ProviderFinderView()
         }
         .onAppear {
             activeInsurancePlan = InsurancePlanStore.getActivePlan()
@@ -796,9 +801,10 @@ struct ContentView: View {
     }
 
     private var bottomActionButtons: some View {
-        HStack(spacing: 14) {
+        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
             insurancePlansCard
             medicationsManagementCard
+            providerFinderCard
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding(.top, 2)
@@ -823,6 +829,17 @@ struct ContentView: View {
             accessibilityHint: "Double tap to open medication management"
         ) {
             isShowingMedicationsList = true
+        }
+    }
+
+    private var providerFinderCard: some View {
+        serviceActionButton(
+            symbol: "stethoscope",
+            title: "Find Care",
+            accessibilityLabel: "Find nearby healthcare providers",
+            accessibilityHint: "Double tap to search for providers by ZIP code"
+        ) {
+            isShowingProviderFinder = true
         }
     }
 
