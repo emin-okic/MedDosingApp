@@ -201,14 +201,18 @@ struct ProviderFinderView: View {
                 .frame(maxHeight: .infinity, alignment: .top)
                 .scrollDismissesKeyboard(.interactively)
             }
-            .navigationTitle("Find Care")
-            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Done") {
+                    Button {
                         dismiss()
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(.mint)
+                            .frame(width: 30, height: 30)
+                            .background(.white.opacity(0.08), in: Circle())
                     }
-                    .foregroundStyle(.mint)
+                    .accessibilityLabel("Close find care")
                 }
             }
             .tint(.mint)
