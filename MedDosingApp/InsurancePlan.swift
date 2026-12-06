@@ -18,6 +18,29 @@ public struct InsurancePlan: Identifiable, Codable, Equatable, Hashable {
     public var state: String                   // State abbreviation, e.g. "TX"
     public var isActive: Bool                  // True if this plan's copays are applied to medications
     public var dateAdded: Date
+
+    /// True for the built-in cash-price option rather than an insurance plan.
+    public var isUninsured: Bool {
+        planId == Self.uninsuredPlanId
+    }
+
+    public static let uninsuredPlanId = "UNINSURED"
+
+    public static var uninsured: InsurancePlan {
+        InsurancePlan(
+            insuranceName: "Uninsured",
+            planName: "Uninsured / Cash Price",
+            planId: uninsuredPlanId,
+            metalLevel: "Cash",
+            planType: "Discount / Coupon",
+            genericCopay: 0.0,
+            preferredBrandCopay: 0.0,
+            nonPreferredBrandCopay: 0.0,
+            specialtyCopay: 0.0,
+            deductible: 0.0,
+            isActive: true
+        )
+    }
     
     public init(
         id: UUID = UUID(),
@@ -75,10 +98,16 @@ public enum InsurancePlanStore {
     private static let lastZipKey = "user_insurance_zipcode"
     
     public static func loadPlans() -> [InsurancePlan] {
-        guard let data = UserDefaults.standard.data(forKey: plansKey),
-              let plans = try? JSONDecoder().decode([InsurancePlan].self, from: data) else {
+        guard let data = UserDefaults.standard.data(forKey: plansKey) else {
+            let defaultPlans = [InsurancePlan.uninsured]
+            savePlans(defaultPlans)
+            return defaultPlans
+        }
+        
+        guard let plans = try? JSONDecoder().decode([InsurancePlan].self, from: data) else {
             return []
         }
+        
         return plans
     }
     

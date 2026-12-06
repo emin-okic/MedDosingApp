@@ -102,7 +102,7 @@ struct InsurancePlansManagementView: View {
                 Spacer()
                 
                 if let active = plans.first(where: { $0.isActive }) {
-                    Text(active.metalLevel)
+                    Text(active.isUninsured ? "Cash" : active.metalLevel)
                         .font(.system(size: 10, weight: .bold))
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3)
@@ -133,7 +133,7 @@ struct InsurancePlansManagementView: View {
                         .font(.title3.weight(.bold))
                         .foregroundStyle(.white)
                     
-                    Text("Add your insurance plan from HealthCare.gov to automatically update your prescription costs.")
+                    Text("Add insurance or choose Uninsured to use cash and coupon prices for your prescriptions.")
                         .font(.subheadline)
                         .foregroundStyle(.white.opacity(0.7))
                 }
@@ -249,7 +249,7 @@ struct InsurancePlansManagementView: View {
                     Spacer()
                     
                     // Metal badge
-                    Text(plan.metalLevel)
+                    Text(plan.isUninsured ? "Cash" : plan.metalLevel)
                         .font(.system(size: 10, weight: .bold))
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3)
@@ -388,7 +388,8 @@ struct InsurancePlansManagementView: View {
                 self.medications = updatedMeds
                 MedicationStore.save(updatedMeds, key: "medications")
                 
-                self.syncAlertMessage = "Updated \(updatedCount) medication(s) to \(plan.insuranceName) copay rates. \(preservedCount) $0 copay medication(s) were preserved at $0."
+                let priceDescription = plan.isUninsured ? "cash prices" : "\(plan.insuranceName) copay rates"
+                self.syncAlertMessage = "Updated \(updatedCount) medication(s) to \(priceDescription). \(preservedCount) $0 medication(s) were preserved at $0."
                 self.showingSyncAlert = true
             }
         }

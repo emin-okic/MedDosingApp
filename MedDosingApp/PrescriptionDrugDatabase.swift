@@ -62,6 +62,11 @@ public struct PrescriptionDrug: Identifiable, Codable, Hashable, Sendable {
     
     /// Calculates the real copay and price estimate based on the active insurance plan.
     public func estimatePrice(plan: InsurancePlan?) -> (copay: Double, retail: Double, tierLabel: String, planApplied: String?) {
+        // Uninsured users see the catalog cash price rather than an insurance copay.
+        if plan?.isUninsured == true {
+            return (typicalRetailPrice, typicalRetailPrice, "Cash Price", plan?.insuranceName)
+        }
+
         // If ACA $0 Preventive, federal law mandates $0 copay
         if isACAPreventive {
             return (0.0, typicalRetailPrice, "ACA $0 Copay (Federal Mandate)", plan?.insuranceName)
