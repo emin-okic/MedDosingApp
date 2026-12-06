@@ -1279,12 +1279,22 @@ private struct AddMedicationSheet: View {
 
     let onSave: (Medication) -> Void
 
+    @State private var currentStep = 1
     @State private var medicationName: String
     @State private var monthlyCost: Double
     @State private var selectedFrequency = 1
     @State private var selectedDays = Set(Weekday.allCases)
     @State private var selectedTimes: Set<DoseTime> = [.morning]
     @State private var nextRefillDate: Date?
+
+    @FocusState private var isNameFieldFocused: Bool
+    @State private var isSuggestionsDismissed = false
+    @State private var rxNormSuggestions: [PrescriptionDrug] = []
+
+    @State private var isShowingCustomCostSheet = false
+    @State private var customCostText = ""
+    @State private var isShowingCustomRefillSheet = false
+    @State private var draftRefillDate = Calendar.current.date(byAdding: .day, value: 30, to: .now) ?? .now
 
     init(
         initialName: String = "",
@@ -1297,166 +1307,760 @@ private struct AddMedicationSheet: View {
         _nextRefillDate = State(initialValue: nil)
     }
 
+    private var trimmedName: String {
+        medicationName.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var canAdvanceFromStep1: Bool {
+        !trimmedName.isEmpty
+    }
+
+    private var canSave: Bool {
+        !trimmedName.isEmpty && !selectedDays.isEmpty && !selectedTimes.isEmpty
+    }
+
+    private var matchedDrug: PrescriptionDrug? {
+        PrescriptionDrugDatabase.findMatch(for: medicationName)
+    }
+
+    private var isACAPreventive: Bool {
+        matchedDrug?.isACAPreventive == true || ACAPreventiveDatabase.isACAPreventive(name: medicationName)
+    }
+
+    private var suggestions: [PrescriptionDrug] {
+        guard isNameFieldFocused, !isSuggestionsDismissed, !trimmedName.isEmpty else { return [] }
+        let localSuggestions = PrescriptionDrugDatabase.suggestions(for: trimmedName, limit: 3)
+        var uniqueSuggestions = localSuggestions
+        for drug in rxNormSuggestions where !uniqueSuggestions.contains(where: { $0.rxcui == drug.rxcui || $0.name.localizedCaseInsensitiveCompare(drug.name) == .orderedSame }) {
+            uniqueSuggestions.append(drug)
+        }
+        return Array(uniqueSuggestions.prefix(3))
+    }
+
+    private var formattedMonthlyCost: String {
+        monthlyCost.formatted(.currency(code: Locale.current.currency?.identifier ?? "USD"))
+    }
+
+    private var refillDisplayText: String {
+        guard let date = nextRefillDate else { return "Off" }
+        return date.formatted(.dateTime.month(.abbreviated).day().year())
+    }
+
+    private var doseTimesDisplayText: String {
+        let ordered = DoseTime.allCases.filter { selectedTimes.contains($0) }
+        if ordered.count == 1, let only = ordered.first {
+            return "\(only.title) (\(only.displayTime))"
+        }
+        return ordered.map(\.title).joined(separator: ", ")
+    }
+
+    private var daysDisplayText: String {
+        let weekdays: Set<Weekday> = [.monday, .tuesday, .wednesday, .thursday, .friday]
+        let weekends: Set<Weekday> = [.saturday, .sunday]
+        if selectedDays.count == Weekday.allCases.count {
+            return "Every day"
+        } else if selectedDays == weekdays {
+            return "Weekdays (Mon–Fri)"
+        } else if selectedDays == weekends {
+            return "Weekends (Sat–Sun)"
+        } else {
+            return selectedDays
+                .sorted { $0.calendarValue < $1.calendarValue }
+                .map { String($0.accessibilityName.prefix(3)) }
+                .joined(separator: ", ")
+        }
+    }
+
     var body: some View {
+        ZStack {
+            Color(red: 0.04, green: 0.08, blue: 0.12)
+                .ignoresSafeArea()
+                .onTapGesture {
+                    isNameFieldFocused = false
+                }
+
+            VStack(alignment: .leading, spacing: 0) {
+                topHeader
+
+                Divider()
+                    .overlay(Color.white.opacity(0.1))
+
+                if currentStep == 1 {
+                    stepOneForm
+                        .transition(.asymmetric(insertion: .move(edge: .leading), removal: .move(edge: .leading)))
+                } else {
+                    stepTwoForm
+                        .transition(.asymmetric(insertion: .move(edge: .trailing), removal: .move(edge: .trailing)))
+                }
+
+                Spacer(minLength: 16)
+
+                bottomActionArea
+            }
+            .ignoresSafeArea(.keyboard, edges: .bottom)
+        }
+        .tint(.mint)
+        .preferredColorScheme(.dark)
+        .sheet(isPresented: $isShowingCustomCostSheet) {
+            customCostSheet
+                .presentationDetents([.height(230)])
+                .presentationDragIndicator(.visible)
+                .preferredColorScheme(.dark)
+        }
+        .sheet(isPresented: $isShowingCustomRefillSheet) {
+            customRefillSheet
+                .presentationDetents([.medium])
+                .presentationDragIndicator(.visible)
+                .preferredColorScheme(.dark)
+        }
+    }
+
+    // MARK: - Header
+
+    private var topHeader: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                Button {
+                    if currentStep == 1 {
+                        dismiss()
+                    } else {
+                        withAnimation(.easeInOut(duration: 0.22)) {
+                            currentStep = 1
+                        }
+                    }
+                } label: {
+                    Image(systemName: currentStep == 1 ? "xmark" : "chevron.left")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 38, height: 38)
+                        .background(.white.opacity(0.09), in: Circle())
+                        .overlay(
+                            Circle()
+                                .stroke(.white.opacity(0.14), lineWidth: 1)
+                        )
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(currentStep == 1 ? "Close" : "Back to medication details")
+
+                Spacer()
+
+                HStack(spacing: 8) {
+                    HStack(spacing: 5) {
+                        Capsule()
+                            .fill(Color.mint)
+                            .frame(width: 22, height: 4)
+                        Capsule()
+                            .fill(currentStep >= 2 ? Color.mint : Color.white.opacity(0.2))
+                            .frame(width: 22, height: 4)
+                    }
+
+                    Text("Step \(currentStep) of 2")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.white.opacity(0.65))
+                }
+            }
+
+            Text(currentStep == 1 ? "Medication details" : "Dosing schedule")
+                .font(.system(size: 28, weight: .bold))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 18)
+        .padding(.bottom, 18)
+    }
+
+    // MARK: - Step 1: Medication Details
+
+    private var stepOneForm: some View {
+        VStack(spacing: 0) {
+            medicationNameRow
+                .zIndex(20)
+
+            rowDivider
+
+            monthlyCostRow
+
+            rowDivider
+
+            refillReminderRow
+
+            rowDivider
+        }
+    }
+
+    private var medicationNameRow: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 6) {
+                        Text("Medication")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(.white.opacity(0.55))
+
+                        if isACAPreventive {
+                            Text("ACA $0 Copay")
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundStyle(.mint)
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 2)
+                                .background(.mint.opacity(0.18), in: Capsule())
+                        }
+                    }
+
+                    TextField("Search or enter name", text: $medicationName)
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .textInputAutocapitalization(.words)
+                        .autocorrectionDisabled()
+                        .submitLabel(.done)
+                        .focused($isNameFieldFocused)
+                        .onSubmit {
+                            isNameFieldFocused = false
+                        }
+                        .onChange(of: isNameFieldFocused) { _, focused in
+                            if focused {
+                                isSuggestionsDismissed = false
+                            }
+                        }
+                        .task(id: "\(isNameFieldFocused)-\(medicationName)") {
+                            await refreshRxNormSuggestions()
+                        }
+                }
+
+                Spacer(minLength: 8)
+
+                if !medicationName.isEmpty && isNameFieldFocused {
+                    Button {
+                        medicationName = ""
+                        monthlyCost = 0.0
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.subheadline)
+                            .foregroundStyle(.white.opacity(0.45))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Clear medication name")
+                }
+
+                Menu {
+                    Section("Common Medications") {
+                        ForEach(PrescriptionDrugDatabase.commonRxDrugs.prefix(5)) { drug in
+                            Button(drug.name) {
+                                applySuggestedDrug(drug)
+                            }
+                        }
+                    }
+
+                    Section("ADHD") {
+                        ForEach(PrescriptionDrugDatabase.adhdDrugs.prefix(5)) { drug in
+                            Button(drug.name) {
+                                applySuggestedDrug(drug)
+                            }
+                        }
+                    }
+
+                    Section("ACA $0 Preventive") {
+                        ForEach(ACAPreventiveDatabase.medications.prefix(4)) { aca in
+                            Button(aca.name) {
+                                isNameFieldFocused = false
+                                isSuggestionsDismissed = true
+                                medicationName = aca.name
+                                monthlyCost = 0.0
+                            }
+                        }
+                    }
+                } label: {
+                    Image(systemName: "chevron.down")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.white.opacity(0.65))
+                        .frame(width: 32, height: 36)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Choose medication from list")
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 15)
+        }
+        .overlay(alignment: .top) {
+            if !suggestions.isEmpty {
+                suggestionsOverlay
+                    .offset(y: 74)
+            }
+        }
+    }
+
+    private var suggestionsOverlay: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Label("SUGGESTIONS", systemImage: "sparkles")
+                    .font(.system(size: 10, weight: .heavy))
+                    .foregroundStyle(.mint)
+                Spacer()
+                Button("Dismiss") {
+                    withAnimation(.easeOut(duration: 0.15)) {
+                        isSuggestionsDismissed = true
+                        isNameFieldFocused = false
+                    }
+                }
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(.white.opacity(0.65))
+            }
+            .padding(.horizontal, 4)
+
+            ForEach(suggestions) { drug in
+                Button {
+                    applySuggestedDrug(drug)
+                } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: drug.isACAPreventive ? "shield.checkmark.fill" : "pills.fill")
+                            .font(.caption)
+                            .foregroundStyle(drug.isACAPreventive ? .mint : .blue)
+
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(drug.name)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.white)
+                                .lineLimit(1)
+                            Text("\(drug.category) • \(drug.subcategory)")
+                                .font(.caption2)
+                                .foregroundStyle(.white.opacity(0.65))
+                                .lineLimit(1)
+                        }
+
+                        Spacer(minLength: 4)
+
+                        Text(
+                            drug.estimatePrice(plan: InsurancePlanStore.getActivePlan()).copay,
+                            format: .currency(code: Locale.current.currency?.identifier ?? "USD")
+                        )
+                        .font(.caption2.weight(.bold))
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background((drug.isACAPreventive ? Color.mint : Color.blue).opacity(0.2), in: Capsule())
+                        .foregroundStyle(drug.isACAPreventive ? .mint : .blue)
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 8)
+                    .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(12)
+        .background(
+            Color(red: 0.08, green: 0.13, blue: 0.19),
+            in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .stroke(.white.opacity(0.16), lineWidth: 1)
+        )
+        .shadow(color: .black.opacity(0.45), radius: 16, x: 0, y: 8)
+        .padding(.horizontal, 16)
+    }
+
+    private var monthlyCostRow: some View {
+        Menu {
+            ForEach([0.0, 5.0, 10.0, 20.0, 50.0], id: \.self) { amount in
+                Button {
+                    monthlyCost = amount
+                } label: {
+                    HStack {
+                        Text(amount == 0 ? "$0.00 (Free)" : "\(amount.formatted(.currency(code: Locale.current.currency?.identifier ?? "USD"))) / mo")
+                        if monthlyCost == amount {
+                            Image(systemName: "checkmark")
+                        }
+                    }
+                }
+            }
+
+            Divider()
+
+            Button {
+                customCostText = monthlyCost > 0 ? String(format: "%.2f", monthlyCost) : ""
+                isShowingCustomCostSheet = true
+            } label: {
+                Label("Custom amount...", systemImage: "pencil")
+            }
+        } label: {
+            dropdownRowContent(
+                label: "Monthly cost",
+                badge: isACAPreventive ? "ACA $0 Mandate" : nil,
+                value: "\(formattedMonthlyCost) / mo",
+                valueColor: monthlyCost == 0 ? .mint : .white
+            )
+        }
+        .buttonStyle(.plain)
+        .simultaneousGesture(TapGesture().onEnded {
+            isNameFieldFocused = false
+        })
+    }
+
+    private var refillReminderRow: some View {
+        Menu {
+            Button {
+                nextRefillDate = nil
+            } label: {
+                HStack {
+                    Text("Off")
+                    if nextRefillDate == nil {
+                        Image(systemName: "checkmark")
+                    }
+                }
+            }
+
+            ForEach([14, 30, 60, 90], id: \.self) { daysAhead in
+                Button("In \(daysAhead) days") {
+                    nextRefillDate = Calendar.current.date(byAdding: .day, value: daysAhead, to: .now)
+                }
+            }
+
+            Divider()
+
+            Button {
+                draftRefillDate = nextRefillDate ?? (Calendar.current.date(byAdding: .day, value: 30, to: .now) ?? .now)
+                isShowingCustomRefillSheet = true
+            } label: {
+                Label("Choose custom date...", systemImage: "calendar")
+            }
+        } label: {
+            dropdownRowContent(
+                label: "Refill reminder",
+                value: refillDisplayText,
+                valueColor: nextRefillDate == nil ? .white.opacity(0.65) : .white
+            )
+        }
+        .buttonStyle(.plain)
+        .simultaneousGesture(TapGesture().onEnded {
+            isNameFieldFocused = false
+        })
+    }
+
+    // MARK: - Step 2: Dosing Schedule
+
+    private var stepTwoForm: some View {
+        VStack(spacing: 0) {
+            frequencyRow
+
+            rowDivider
+
+            doseTimesRow
+
+            rowDivider
+
+            daysOfWeekRow
+
+            rowDivider
+        }
+    }
+
+    private var frequencyRow: some View {
+        Menu {
+            ForEach(1...3, id: \.self) { count in
+                Button {
+                    selectedFrequency = count
+                    selectedTimes = Set(DoseTime.allCases.prefix(count))
+                } label: {
+                    HStack {
+                        Text("\(count)x daily")
+                        if selectedFrequency == count {
+                            Image(systemName: "checkmark")
+                        }
+                    }
+                }
+            }
+        } label: {
+            dropdownRowContent(
+                label: "Daily frequency",
+                value: "\(selectedFrequency)x daily"
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var doseTimesRow: some View {
+        Menu {
+            ForEach(DoseTime.allCases) { time in
+                Button {
+                    toggleTime(time)
+                } label: {
+                    HStack {
+                        Label("\(time.title) • \(time.displayTime)", systemImage: time.symbol)
+                        if selectedTimes.contains(time) {
+                            Image(systemName: "checkmark")
+                        }
+                    }
+                }
+                .menuActionDismissBehavior(.disabled)
+            }
+        } label: {
+            dropdownRowContent(
+                label: "Time of dose",
+                value: doseTimesDisplayText
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var daysOfWeekRow: some View {
+        Menu {
+            Section("Quick Presets") {
+                Button {
+                    selectedDays = Set(Weekday.allCases)
+                } label: {
+                    HStack {
+                        Text("Every day")
+                        if selectedDays.count == Weekday.allCases.count {
+                            Image(systemName: "checkmark")
+                        }
+                    }
+                }
+
+                Button {
+                    selectedDays = [.monday, .tuesday, .wednesday, .thursday, .friday]
+                } label: {
+                    HStack {
+                        Text("Weekdays (Mon–Fri)")
+                        if selectedDays == [.monday, .tuesday, .wednesday, .thursday, .friday] {
+                            Image(systemName: "checkmark")
+                        }
+                    }
+                }
+
+                Button {
+                    selectedDays = [.saturday, .sunday]
+                } label: {
+                    HStack {
+                        Text("Weekends (Sat–Sun)")
+                        if selectedDays == [.saturday, .sunday] {
+                            Image(systemName: "checkmark")
+                        }
+                    }
+                }
+            }
+
+            Section("Specific Days") {
+                ForEach(Weekday.allCases) { day in
+                    Button {
+                        toggleDay(day)
+                    } label: {
+                        HStack {
+                            Text(day.accessibilityName)
+                            if selectedDays.contains(day) {
+                                Image(systemName: "checkmark")
+                            }
+                        }
+                    }
+                    .menuActionDismissBehavior(.disabled)
+                }
+            }
+        } label: {
+            dropdownRowContent(
+                label: "Days of week",
+                value: daysDisplayText
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: - Bottom CTA
+
+    private var bottomActionArea: some View {
+        VStack(spacing: 10) {
+            if currentStep == 2 {
+                Text("\(trimmedName) • \(formattedMonthlyCost)/mo")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.white.opacity(0.6))
+                    .lineLimit(1)
+            }
+
+            Button {
+                if currentStep == 1 {
+                    isNameFieldFocused = false
+                    withAnimation(.easeInOut(duration: 0.22)) {
+                        currentStep = 2
+                    }
+                } else {
+                    saveMedication()
+                }
+            } label: {
+                Text(currentStep == 1 ? "Next" : "Save medication")
+                    .font(.body.weight(.bold))
+                    .foregroundStyle(isPrimaryActionEnabled ? Color(red: 0.04, green: 0.08, blue: 0.12) : .white.opacity(0.45))
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 54)
+                    .background(
+                        isPrimaryActionEnabled ? Color.mint : Color.white.opacity(0.12),
+                        in: Capsule()
+                    )
+            }
+            .buttonStyle(.plain)
+            .disabled(!isPrimaryActionEnabled)
+        }
+        .padding(.horizontal, 20)
+        .padding(.bottom, 16)
+    }
+
+    private var isPrimaryActionEnabled: Bool {
+        currentStep == 1 ? canAdvanceFromStep1 : canSave
+    }
+
+    // MARK: - Reusable Row Chrome
+
+    private func dropdownRowContent(
+        label: String,
+        badge: String? = nil,
+        value: String,
+        valueColor: Color = .white
+    ) -> some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Text(label)
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.white.opacity(0.55))
+
+                    if let badge {
+                        Text(badge)
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(.mint)
+                    }
+                }
+
+                Text(value)
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(valueColor)
+                    .lineLimit(1)
+            }
+
+            Spacer(minLength: 8)
+
+            Image(systemName: "chevron.down")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.white.opacity(0.65))
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 16)
+        .contentShape(Rectangle())
+    }
+
+    private var rowDivider: some View {
+        Divider()
+            .overlay(Color.white.opacity(0.1))
+            .padding(.leading, 20)
+    }
+
+    // MARK: - Compact Input Sheets
+
+    private var customCostSheet: some View {
         NavigationStack {
             ZStack {
                 Color(red: 0.04, green: 0.08, blue: 0.12)
                     .ignoresSafeArea()
 
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 20) {
-                        HStack(spacing: 14) {
-                            Image(systemName: "plus.circle.fill")
-                                .font(.title2)
-                                .foregroundStyle(.mint)
-                                .frame(width: 52, height: 52)
-                                .background(.mint.opacity(0.18), in: Circle())
-                                .overlay(Circle().stroke(.mint.opacity(0.3), lineWidth: 1))
+                VStack(alignment: .leading, spacing: 16) {
+                    HStack(spacing: 8) {
+                        Text("$")
+                            .font(.title2.weight(.bold))
+                            .foregroundStyle(.white.opacity(0.75))
 
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text("New Medication")
-                                    .font(.title3.weight(.bold))
-                                    .foregroundStyle(.white)
-                                Text("Add to your daily schedule and reminders.")
-                                    .font(.subheadline.weight(.medium))
-                                    .foregroundStyle(.white.opacity(0.85))
-                            }
-                        }
-                        .padding(.bottom, 4)
-
-                        // Name Editor with In-line predictive suggestions
-                        MedicationNameEditor(name: $medicationName) { suggested in
-                            medicationName = suggested.name
-                            monthlyCost = suggested.estimatePrice(plan: InsurancePlanStore.getActivePlan()).copay
-                        }
-
-                        // Monthly Cost Editor (defaults to $0.00)
-                        MedicationCostEditor(monthlyCost: $monthlyCost, medicationName: medicationName)
-
-                        RefillDatePickerSection(nextRefillDate: $nextRefillDate)
-
-                        // Daily frequency
-                        VStack(alignment: .leading, spacing: 14) {
-                            Label("Daily frequency", systemImage: "repeat")
-                                .font(.headline.weight(.bold))
-                                .foregroundStyle(.white)
-
-                            Picker("Times per day", selection: $selectedFrequency) {
-                                ForEach(1...3, id: \.self) { count in
-                                    Text("\(count)x daily").tag(count)
-                                }
-                            }
-                            .pickerStyle(.segmented)
-                            .onChange(of: selectedFrequency) { _, count in
-                                selectedTimes = Set(DoseTime.allCases.prefix(count))
-                            }
-
-                            Text("Reminder times")
-                                .font(.subheadline.weight(.bold))
-                                .foregroundStyle(.white.opacity(0.9))
-                                .padding(.top, 4)
-
-                            HStack(spacing: 8) {
-                                ForEach(DoseTime.allCases) { time in
-                                    Button {
-                                        toggleTime(time)
-                                    } label: {
-                                        VStack(spacing: 6) {
-                                            Image(systemName: time.symbol)
-                                                .font(.subheadline)
-                                            Text(time.title)
-                                                .font(.caption.weight(.bold))
-                                            Text(time.displayTime)
-                                                .font(.system(size: 10))
-                                                .foregroundStyle(.white.opacity(0.8))
-                                        }
-                                        .frame(maxWidth: .infinity)
-                                        .padding(.vertical, 12)
-                                        .background(selectedTimes.contains(time) ? Color.mint : Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                                        .foregroundStyle(selectedTimes.contains(time) ? Color(red: 0.04, green: 0.08, blue: 0.12) : .white)
-                                        .overlay(
-                                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                                .stroke(selectedTimes.contains(time) ? Color.mint : Color.white.opacity(0.15), lineWidth: 1)
-                                        )
-                                    }
-                                    .buttonStyle(.plain)
-                                }
-                            }
-                        }
-                        .padding(18)
-                        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-
-                        // Days of week
-                        VStack(alignment: .leading, spacing: 14) {
-                            Label("Days of the week", systemImage: "calendar")
-                                .font(.headline.weight(.bold))
-                                .foregroundStyle(.white)
-
-                            Text("Select the days you need to take this medication.")
-                                .font(.subheadline.weight(.medium))
-                                .foregroundStyle(.white.opacity(0.85))
-
-                            HStack(spacing: 6) {
-                                ForEach(Weekday.allCases) { day in
-                                    Button(day.shortName) {
-                                        if selectedDays.contains(day) {
-                                            guard selectedDays.count > 1 else { return }
-                                            selectedDays.remove(day)
-                                        } else {
-                                            selectedDays.insert(day)
-                                        }
-                                    }
-                                    .font(.caption.weight(.bold))
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 11)
-                                    .background(selectedDays.contains(day) ? Color.mint : Color.white.opacity(0.12), in: Circle())
-                                    .foregroundStyle(selectedDays.contains(day) ? Color(red: 0.04, green: 0.08, blue: 0.12) : .white)
-                                    .overlay(
-                                        Circle()
-                                            .stroke(selectedDays.contains(day) ? Color.mint : Color.white.opacity(0.15), lineWidth: 1)
-                                    )
-                                    .accessibilityLabel(day.accessibilityName)
-                                    .accessibilityValue(selectedDays.contains(day) ? "Selected" : "Not selected")
-                                }
-                            }
-                        }
-                        .padding(18)
-                        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                        TextField("0.00", text: $customCostText)
+                            .font(.title2.weight(.semibold))
+                            .keyboardType(.decimalPad)
+                            .foregroundStyle(.white)
                     }
-                    .padding(20)
+                    .padding(14)
+                    .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+
+                    Button("Apply") {
+                        let sanitized = customCostText.filter { "0123456789.".contains($0) }
+                        monthlyCost = max(0, Double(sanitized) ?? 0.0)
+                        isShowingCustomCostSheet = false
+                    }
+                    .font(.body.weight(.bold))
+                    .foregroundStyle(Color(red: 0.04, green: 0.08, blue: 0.12))
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 48)
+                    .background(Color.mint, in: Capsule())
+                    .buttonStyle(.plain)
                 }
+                .padding(20)
             }
-            .navigationTitle("Add Medication")
+            .navigationTitle("Monthly Cost")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") {
-                        dismiss()
+                        isShowingCustomCostSheet = false
                     }
-                    .font(.body.weight(.medium))
-                    .foregroundStyle(.white.opacity(0.9))
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        let medication = Medication(
-                            id: UUID(),
-                            name: medicationName.trimmingCharacters(in: .whitespacesAndNewlines),
-                            days: selectedDays,
-                            times: selectedTimes,
-                            monthlyCost: monthlyCost,
-                            nextRefillDate: nextRefillDate
-                        )
-                        onSave(medication)
-                        dismiss()
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Set $0") {
+                        monthlyCost = 0.0
+                        isShowingCustomCostSheet = false
                     }
-                    .font(.body.weight(.bold))
                     .foregroundStyle(.mint)
-                    .disabled(medicationName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || selectedDays.isEmpty || selectedTimes.isEmpty)
                 }
             }
-            .tint(.mint)
         }
+    }
+
+    private var customRefillSheet: some View {
+        NavigationStack {
+            ZStack {
+                Color(red: 0.04, green: 0.08, blue: 0.12)
+                    .ignoresSafeArea()
+
+                DatePicker(
+                    "Next refill date",
+                    selection: $draftRefillDate,
+                    displayedComponents: .date
+                )
+                .datePickerStyle(.graphical)
+                .tint(.mint)
+                .padding(.horizontal, 16)
+            }
+            .navigationTitle("Refill Date")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        isShowingCustomRefillSheet = false
+                    }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") {
+                        nextRefillDate = draftRefillDate
+                        isShowingCustomRefillSheet = false
+                    }
+                    .fontWeight(.bold)
+                    .foregroundStyle(.mint)
+                }
+            }
+        }
+    }
+
+    // MARK: - Helpers
+
+    private func applySuggestedDrug(_ drug: PrescriptionDrug) {
+        withAnimation(.easeOut(duration: 0.15)) {
+            isSuggestionsDismissed = true
+            isNameFieldFocused = false
+            medicationName = drug.name
+            monthlyCost = drug.estimatePrice(plan: InsurancePlanStore.getActivePlan()).copay
+        }
+    }
+
+    private func refreshRxNormSuggestions() async {
+        guard isNameFieldFocused, trimmedName.count >= 2 else {
+            rxNormSuggestions = []
+            return
+        }
+
+        try? await Task.sleep(nanoseconds: 250_000_000)
+        guard !Task.isCancelled else { return }
+        rxNormSuggestions = await RxNormDrugService.shared.search(query: trimmedName, limit: 3)
     }
 
     private func toggleTime(_ time: DoseTime) {
@@ -1467,6 +2071,28 @@ private struct AddMedicationSheet: View {
             selectedTimes.insert(time)
         }
         selectedFrequency = min(selectedTimes.count, 3)
+    }
+
+    private func toggleDay(_ day: Weekday) {
+        if selectedDays.contains(day) {
+            guard selectedDays.count > 1 else { return }
+            selectedDays.remove(day)
+        } else {
+            selectedDays.insert(day)
+        }
+    }
+
+    private func saveMedication() {
+        let medication = Medication(
+            id: UUID(),
+            name: trimmedName,
+            days: selectedDays,
+            times: selectedTimes,
+            monthlyCost: monthlyCost,
+            nextRefillDate: nextRefillDate
+        )
+        onSave(medication)
+        dismiss()
     }
 }
 
