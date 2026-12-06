@@ -1668,12 +1668,13 @@ private struct MedicationNameEditor: View {
     @Binding var name: String
     var onSelectSuggestedMedication: ((PrescriptionDrug) -> Void)?
 
-    @State private var isShowingSuggestions = true
+    @FocusState private var isNameFieldFocused: Bool
+    @State private var isSuggestionsDismissed = false
     @State private var rxNormSuggestions: [PrescriptionDrug] = []
 
     private var suggestions: [PrescriptionDrug] {
         let query = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard isShowingSuggestions, !query.isEmpty else { return [] }
+        guard isNameFieldFocused, !isSuggestionsDismissed, !query.isEmpty else { return [] }
         let localSuggestions = PrescriptionDrugDatabase.suggestions(for: query, limit: 3)
         var uniqueSuggestions = localSuggestions
         for drug in rxNormSuggestions where !uniqueSuggestions.contains(where: { $0.rxcui == drug.rxcui || $0.name.localizedCaseInsensitiveCompare(drug.name) == .orderedSame }) {
@@ -1694,6 +1695,7 @@ private struct MedicationNameEditor: View {
 
             TextField("e.g. Adderall, Vyvanse, Aspirin", text: $name)
                 .textInputAutocapitalization(.words)
+                .focused($isNameFieldFocused)
                 .padding(14)
                 .background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .foregroundStyle(.white)
@@ -1701,10 +1703,12 @@ private struct MedicationNameEditor: View {
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
                         .stroke(matchedDrug != nil ? Color.mint : .white.opacity(0.15), lineWidth: 1)
                 )
-                .onChange(of: name) { _, _ in
-                    isShowingSuggestions = true
+                .onChange(of: isNameFieldFocused) { _, isFocused in
+                    if isFocused {
+                        isSuggestionsDismissed = false
+                    }
                 }
-                .task(id: name) {
+                .task(id: "\(isNameFieldFocused)-\(name)") {
                     await refreshRxNormSuggestions()
                 }
 
@@ -1730,7 +1734,7 @@ private struct MedicationNameEditor: View {
                             .foregroundStyle(.mint)
                         Spacer()
                         Button("Dismiss") {
-                            withAnimation { isShowingSuggestions = false }
+                            withAnimation { isSuggestionsDismissed = true }
                         }
                         .font(.caption2)
                         .foregroundStyle(.white.opacity(0.6))
@@ -1742,8 +1746,9 @@ private struct MedicationNameEditor: View {
                         ForEach(suggestions) { med in
                             Button {
                                 withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
+                                    isSuggestionsDismissed = true
+                                    isNameFieldFocused = false
                                     name = med.name
-                                    isShowingSuggestions = false
                                     onSelectSuggestedMedication?(med)
                                 }
                             } label: {
@@ -1791,7 +1796,7 @@ private struct MedicationNameEditor: View {
 
     private func refreshRxNormSuggestions() async {
         let query = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard query.count >= 2 else {
+        guard isNameFieldFocused, query.count >= 2 else {
             rxNormSuggestions = []
             return
         }
