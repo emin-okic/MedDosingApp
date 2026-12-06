@@ -178,6 +178,7 @@ struct ProviderFinderView: View {
     @State private var isLoading = false
     @State private var errorMessage: String?
     @State private var hasSearched = false
+    @State private var selectedProvider: NPPESProvider?
 
     private let service = NPPESProviderService()
 
@@ -212,6 +213,9 @@ struct ProviderFinderView: View {
             .tint(.mint)
         }
         .preferredColorScheme(.dark)
+        .sheet(item: $selectedProvider) { provider in
+            ProviderDetailView(provider: provider)
+        }
     }
 
     private var introductionCard: some View {
@@ -333,10 +337,16 @@ struct ProviderFinderView: View {
             .foregroundStyle(.white.opacity(0.8))
         } else if !providers.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    Text("Providers near \(zipCode)")
-                        .font(.headline)
-                        .foregroundStyle(.white)
+                HStack(alignment: .firstTextBaseline) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Nearby providers")
+                            .font(.headline)
+                            .foregroundStyle(.white)
+
+                        Text("Tap a provider to see contact details")
+                            .font(.caption)
+                            .foregroundStyle(.white.opacity(0.52))
+                    }
 
                     Spacer()
 
@@ -345,68 +355,20 @@ struct ProviderFinderView: View {
                         .foregroundStyle(.mint)
                 }
 
-                ForEach(providers) { provider in
-                    providerRow(provider)
+                ScrollView(.vertical, showsIndicators: true) {
+                    LazyVStack(spacing: 10) {
+                        ForEach(providers) { provider in
+                            ProviderResultRow(provider: provider) {
+                                selectedProvider = provider
+                            }
+                        }
+                    }
+                    .padding(.trailing, 2)
                 }
+                .frame(maxHeight: 330)
+                .scrollIndicatorsFlash(onAppear: true)
             }
         }
-    }
-
-    private func providerRow(_ provider: NPPESProvider) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top, spacing: 12) {
-                Image(systemName: "stethoscope")
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(.mint)
-                    .frame(width: 38, height: 38)
-                    .background(.mint.opacity(0.14), in: Circle())
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(provider.displayName)
-                        .font(.headline)
-                        .foregroundStyle(.white)
-
-                    if let credentialText = provider.credentialText {
-                        Text(credentialText)
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.mint)
-                    }
-
-                    if let taxonomy = provider.primaryTaxonomy {
-                        Text(taxonomy)
-                            .font(.subheadline)
-                            .foregroundStyle(.white.opacity(0.68))
-                    }
-                }
-            }
-
-            if let address = provider.formattedAddress {
-                Label(address, systemImage: "mappin.and.ellipse")
-                    .font(.caption)
-                    .foregroundStyle(.white.opacity(0.72))
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            if let phone = provider.phoneNumber,
-               let phoneURL = URL(string: "tel:\(phone.filter { $0.isNumber })") {
-                Link(destination: phoneURL) {
-                    Label(phone, systemImage: "phone.fill")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.mint)
-                }
-            }
-
-            Text("NPI \(provider.id)")
-                .font(.caption2)
-                .foregroundStyle(.white.opacity(0.42))
-        }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .stroke(.white.opacity(0.1), lineWidth: 1)
-        )
     }
 
     private var sourceNote: some View {
@@ -441,5 +403,164 @@ struct ProviderFinderView: View {
         }
 
         isLoading = false
+    }
+}
+
+struct ProviderResultRow: View {
+    let provider: NPPESProvider
+    let onSelect: () -> Void
+
+    var body: some View {
+        Button(action: onSelect) {
+            HStack(spacing: 12) {
+                Image(systemName: "stethoscope")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.mint)
+                    .frame(width: 34, height: 34)
+                    .background(.mint.opacity(0.14), in: Circle())
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(provider.displayName)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+
+                    Text(provider.primaryTaxonomy ?? "Healthcare provider")
+                        .font(.caption)
+                        .foregroundStyle(.white.opacity(0.62))
+                        .lineLimit(1)
+
+                    if let address = provider.practiceAddress,
+                       let city = address.city,
+                       let state = address.state {
+                        Text("\(city), \(state)")
+                            .font(.caption2)
+                            .foregroundStyle(.white.opacity(0.48))
+                    }
+                }
+
+                Spacer(minLength: 8)
+
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.mint.opacity(0.85))
+            }
+            .padding(.horizontal, 13)
+            .padding(.vertical, 11)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .stroke(.white.opacity(0.1), lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(provider.displayName), \(provider.primaryTaxonomy ?? "healthcare provider")")
+        .accessibilityHint("Double tap to view provider details")
+    }
+}
+
+struct ProviderDetailView: View {
+    @Environment(\.dismiss) private var dismiss
+    let provider: NPPESProvider
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                Color(red: 0.04, green: 0.08, blue: 0.12)
+                    .ignoresSafeArea()
+
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 18) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Image(systemName: "stethoscope")
+                                .font(.title2.weight(.semibold))
+                                .foregroundStyle(.mint)
+                                .frame(width: 52, height: 52)
+                                .background(.mint.opacity(0.14), in: Circle())
+
+                            Text(provider.displayName)
+                                .font(.title2.weight(.bold))
+                                .foregroundStyle(.white)
+
+                            if let credential = provider.credentialText {
+                                Text(credential)
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(.mint)
+                            }
+
+                            Text(provider.primaryTaxonomy ?? "Healthcare provider")
+                                .font(.subheadline)
+                                .foregroundStyle(.white.opacity(0.68))
+                        }
+                        .padding(20)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(
+                            LinearGradient(
+                                colors: [Color.mint.opacity(0.18), Color.white.opacity(0.05)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            in: RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                                .stroke(.white.opacity(0.12), lineWidth: 1)
+                        )
+
+                        VStack(alignment: .leading, spacing: 14) {
+                            Text("Contact")
+                                .font(.headline)
+                                .foregroundStyle(.white)
+
+                            if let address = provider.formattedAddress {
+                                Label(address, systemImage: "mappin.and.ellipse")
+                                    .font(.subheadline)
+                                    .foregroundStyle(.white.opacity(0.75))
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+
+                            if let phone = provider.phoneNumber,
+                               let phoneURL = URL(string: "tel:\(phone.filter { $0.isNumber })") {
+                                Link(destination: phoneURL) {
+                                    Label(phone, systemImage: "phone.fill")
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundStyle(.mint)
+                                }
+                            }
+
+                            Text("NPI \(provider.id)")
+                                .font(.caption)
+                                .foregroundStyle(.white.opacity(0.45))
+                        }
+                        .padding(18)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                                .stroke(.white.opacity(0.1), lineWidth: 1)
+                        )
+
+                        Text("NPPES directory data is provider-reported. Confirm licensing, insurance participation, availability, and credentials before scheduling care.")
+                            .font(.caption2)
+                            .foregroundStyle(.white.opacity(0.5))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(20)
+                }
+            }
+            .navigationTitle("Provider details")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Done") {
+                        dismiss()
+                    }
+                    .foregroundStyle(.mint)
+                }
+            }
+            .tint(.mint)
+        }
+        .preferredColorScheme(.dark)
     }
 }
