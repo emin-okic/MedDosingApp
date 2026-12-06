@@ -1207,23 +1207,23 @@ private struct MedicationsManagementView: View {
             .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Done") {
+                    Button(role: .close) {
                         dismiss()
                     }
-                    .font(.body.weight(.bold))
-                    .foregroundStyle(.white)
+                    .accessibilityLabel("Close")
                 }
 
                 ToolbarItem(placement: .primaryAction) {
                     Button {
                         isShowingAddMedication = true
                     } label: {
-                        Image(systemName: "plus")
-                            .font(.body.weight(.bold))
+                        Label("Add", systemImage: "plus")
+                            .labelStyle(.titleAndIcon)
+                            .font(.subheadline.weight(.bold))
                             .foregroundStyle(Color(red: 0.04, green: 0.08, blue: 0.12))
-                            .frame(width: 32, height: 32)
-                            .background(Color.mint, in: Circle())
                     }
+                    .buttonStyle(.glassProminent)
+                    .tint(.mint)
                     .accessibilityLabel("Add medication")
                 }
             }

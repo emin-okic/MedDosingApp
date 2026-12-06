@@ -34,8 +34,6 @@ struct MedicationsListView: View {
                     .padding(.trailing, 2)
                 }
                 .scrollBounceBehavior(.basedOnSize)
-
-                addAnotherButton
             }
         }
         .padding(14)
@@ -67,25 +65,6 @@ struct MedicationsListView: View {
                 .background(Color.mint, in: Capsule())
         }
         .padding(.horizontal, 2)
-    }
-
-    private var addAnotherButton: some View {
-        Button(action: onAddMedication) {
-            HStack(spacing: 6) {
-                Image(systemName: "plus.circle.fill")
-                Text("Add another medication")
-            }
-            .font(.caption.weight(.bold))
-            .foregroundStyle(.mint)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 10)
-            .background(.mint.opacity(0.12), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 13, style: .continuous)
-                    .stroke(.mint.opacity(0.32), lineWidth: 1)
-            )
-        }
-        .buttonStyle(.plain)
     }
 
     private var emptyStateView: some View {
