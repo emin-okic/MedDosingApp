@@ -1182,29 +1182,33 @@ private struct MedicationsManagementView: View {
                 Color(red: 0.04, green: 0.08, blue: 0.12)
                     .ignoresSafeArea()
 
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 18) {
-                        acaBrowseCard
+                VStack(alignment: .leading, spacing: 12) {
+                    acaBrowseCard
 
-                        if !medications.isEmpty {
-                            statsBanner
-                        }
-
-                        if medications.isEmpty {
-                            emptyStateView
-                        } else if filteredMedications.isEmpty {
-                            noSearchResultsView
-                        } else {
-                            medicationsList
-                        }
+                    if !medications.isEmpty {
+                        statsBanner
                     }
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 16)
+
+                    MedicationsListView(
+                        medications: filteredMedications,
+                        totalMedicationCount: medications.count,
+                        searchText: searchText,
+                        onSelectMedication: { medication in
+                            selectedMedicationToEdit = medication
+                        },
+                        onDeleteMedication: onDeleteMedication,
+                        onAddMedication: {
+                            isShowingAddMedication = true
+                        }
+                    )
                 }
-                .searchable(text: $searchText, prompt: "Search medications")
+                .padding(.horizontal, 20)
+                .padding(.top, 8)
+                .padding(.bottom, 10)
             }
+            .searchable(text: $searchText, prompt: "Search medications")
             .navigationTitle("Medications")
-            .navigationBarTitleDisplayMode(.large)
+            .navigationBarTitleDisplayMode(.inline)
             .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -1274,7 +1278,7 @@ private struct MedicationsManagementView: View {
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: "shield.checkmark.fill")
-                    .font(.title2)
+                    .font(.title3)
                     .foregroundStyle(.mint)
 
                 VStack(alignment: .leading, spacing: 2) {
@@ -1284,6 +1288,7 @@ private struct MedicationsManagementView: View {
                     Text("Search 340+ federally mandated $0 copay medications.")
                         .font(.caption)
                         .foregroundStyle(.white.opacity(0.8))
+                        .lineLimit(1)
                 }
 
                 Spacer()
@@ -1292,7 +1297,8 @@ private struct MedicationsManagementView: View {
                     .font(.caption.weight(.bold))
                     .foregroundStyle(.mint)
             }
-            .padding(14)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 11)
             .background(.mint.opacity(0.12), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
@@ -1303,9 +1309,9 @@ private struct MedicationsManagementView: View {
     }
 
     private var statsBanner: some View {
-        VStack(spacing: 12) {
-            HStack(spacing: 16) {
-                VStack(alignment: .leading, spacing: 4) {
+        VStack(spacing: 9) {
+            HStack(spacing: 14) {
+                VStack(alignment: .leading, spacing: 3) {
                     Text("\(medications.count) Active \(medications.count == 1 ? "Medication" : "Medications")")
                         .font(.headline.weight(.bold))
                         .foregroundStyle(.white)
@@ -1317,9 +1323,9 @@ private struct MedicationsManagementView: View {
                 Spacer()
 
                 Image(systemName: "cross.vial.fill")
-                    .font(.title2)
+                    .font(.title3)
                     .foregroundStyle(.mint)
-                    .frame(width: 48, height: 48)
+                    .frame(width: 40, height: 40)
                     .background(.mint.opacity(0.2), in: Circle())
             }
 
@@ -1349,229 +1355,20 @@ private struct MedicationsManagementView: View {
                 }
             }
         }
-        .padding(18)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 13)
         .background(
             LinearGradient(
                 colors: [Color(red: 0.12, green: 0.25, blue: 0.28), Color(red: 0.08, green: 0.15, blue: 0.21)],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             ),
-            in: RoundedRectangle(cornerRadius: 22, style: .continuous)
+            in: RoundedRectangle(cornerRadius: 20, style: .continuous)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .stroke(.white.opacity(0.12), lineWidth: 1)
         )
-    }
-
-    private var emptyStateView: some View {
-        VStack(spacing: 18) {
-            ZStack {
-                Circle()
-                    .fill(.mint.opacity(0.15))
-                    .frame(width: 88, height: 88)
-                Image(systemName: "pills.fill")
-                    .font(.system(size: 38))
-                    .foregroundStyle(.mint)
-            }
-            .padding(.top, 40)
-
-            VStack(spacing: 6) {
-                Text("No Medications Yet")
-                    .font(.title2.weight(.bold))
-                    .foregroundStyle(.white)
-                Text("Add your medications to receive reminders, track daily doses, and monitor monthly costs.")
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.white.opacity(0.85))
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 24)
-            }
-
-            Button {
-                isShowingAddMedication = true
-            } label: {
-                Label("Add Your First Medication", systemImage: "plus")
-                    .font(.headline.weight(.bold))
-                    .foregroundStyle(Color(red: 0.04, green: 0.08, blue: 0.12))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 14)
-                    .background(Color.mint, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            }
-            .padding(.horizontal, 24)
-            .padding(.top, 12)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 32)
-    }
-
-    private var noSearchResultsView: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "magnifyingglass")
-                .font(.largeTitle)
-                .foregroundStyle(.white.opacity(0.5))
-                .padding(.top, 32)
-            Text("No medications match '\(searchText)'")
-                .font(.headline.weight(.bold))
-                .foregroundStyle(.white)
-            Text("Check the spelling or tap '+' to add this medication.")
-                .font(.caption)
-                .foregroundStyle(.white.opacity(0.8))
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 40)
-    }
-
-    private var medicationsList: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                Text("All Medications")
-                    .font(.title3.weight(.bold))
-                    .foregroundStyle(.white)
-                Spacer()
-                Text("\(filteredMedications.count)")
-                    .font(.subheadline.weight(.bold))
-                    .foregroundStyle(Color(red: 0.04, green: 0.08, blue: 0.12))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 3)
-                    .background(Color.mint, in: Capsule())
-            }
-            .padding(.horizontal, 4)
-
-            ForEach(filteredMedications) { medication in
-                medicationCard(medication)
-            }
-
-            Button {
-                isShowingAddMedication = true
-            } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: "plus.circle.fill")
-                    Text("Add another medication")
-                }
-                .font(.subheadline.weight(.bold))
-                .foregroundStyle(.mint)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 14)
-                .background(.mint.opacity(0.12), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .stroke(.mint.opacity(0.35), lineWidth: 1)
-                )
-            }
-            .padding(.top, 8)
-        }
-    }
-
-    private func medicationCard(_ medication: Medication) -> some View {
-        Button {
-            selectedMedicationToEdit = medication
-        } label: {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(alignment: .top, spacing: 14) {
-                    Image(systemName: "pill.fill")
-                        .font(.title3)
-                        .foregroundStyle(.mint)
-                        .frame(width: 44, height: 44)
-                        .background(.mint.opacity(0.18), in: Circle())
-                        .overlay(Circle().stroke(.mint.opacity(0.3), lineWidth: 1))
-
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(medication.name)
-                            .font(.title3.weight(.bold))
-                            .foregroundStyle(.white)
-
-                        HStack(spacing: 8) {
-                            Label(medication.frequencyLabel, systemImage: "clock")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.white.opacity(0.85))
-
-                            Text("•")
-                                .font(.caption)
-                                .foregroundStyle(.white.opacity(0.6))
-
-                            Label(medication.daysLabel, systemImage: "calendar")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.white.opacity(0.85))
-                        }
-                    }
-
-                    Spacer(minLength: 0)
-
-                    HStack(spacing: 4) {
-                        Text("Edit")
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(Color(red: 0.04, green: 0.08, blue: 0.12))
-                        Image(systemName: "chevron.right")
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(Color(red: 0.04, green: 0.08, blue: 0.12))
-                    }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(Color.mint, in: Capsule())
-                }
-
-                HStack(spacing: 8) {
-                    ForEach(DoseTime.allCases.filter { medication.times.contains($0) }) { time in
-                        HStack(spacing: 5) {
-                            Image(systemName: time.symbol)
-                                .font(.caption2)
-                            Text("\(time.title) (\(time.displayTime))")
-                                .font(.caption2.weight(.semibold))
-                        }
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(.white.opacity(0.12), in: Capsule())
-                        .foregroundStyle(.white)
-                    }
-
-                    Spacer()
-
-                    // Cost Pill & ACA Badge
-                    HStack(spacing: 6) {
-                        if medication.isACAPreventive {
-                            HStack(spacing: 3) {
-                                Image(systemName: "shield.checkmark.fill")
-                                    .font(.system(size: 9))
-                                Text("ACA $0")
-                                    .font(.system(size: 10, weight: .bold))
-                            }
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 4)
-                            .background(.mint.opacity(0.2), in: Capsule())
-                            .foregroundStyle(.mint)
-                        }
-
-                        Text(medication.formattedMonthlyCost + "/mo")
-                            .font(.caption2.weight(.bold))
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(.white.opacity(0.12), in: Capsule())
-                            .foregroundStyle(medication.monthlyCost == 0 ? .mint : .white)
-                    }
-                }
-            }
-            .padding(16)
-            .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .stroke(.white.opacity(0.1), lineWidth: 1)
-            )
-        }
-        .buttonStyle(.plain)
-        .contextMenu {
-            Button {
-                selectedMedicationToEdit = medication
-            } label: {
-                Label("Edit Medication", systemImage: "pencil")
-            }
-
-            Button(role: .destructive) {
-                onDeleteMedication(medication)
-            } label: {
-                Label("Delete", systemImage: "trash")
-            }
-        }
-        .accessibilityLabel("\(medication.name), \(medication.frequencyLabel), \(medication.daysLabel), monthly cost \(medication.formattedMonthlyCost)")
     }
 }
 
