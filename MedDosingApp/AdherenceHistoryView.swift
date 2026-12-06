@@ -246,8 +246,6 @@ struct AdherenceHistorySheet: View {
     @State private var selectedRangeDays: Int = 14
     @State private var selectedMedicationFilter: UUID? = nil
 
-    private let calendar = Calendar.current
-
     private var currentStreak: Int {
         AdherenceStreakCalculator.currentStreak(
             medications: medications,
@@ -296,42 +294,38 @@ struct AdherenceHistorySheet: View {
                 Color(red: 0.04, green: 0.08, blue: 0.12)
                     .ignoresSafeArea()
 
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 20) {
-                        // Medication Filter (especially helpful for birth control or multi-pill tracking)
-                        if medications.count > 1 {
-                            medicationFilterPicker
-                        }
-
-                        // Hero Streak Card
-                        streakHeroCard
-
-                        // Metrics Grid
-                        metricsGrid
-
-                        // Multi-Day Pill Chain / Blister Pack Tracker
-                        blisterPackVisualTracker
-
-                        // Range Selector (7, 14, 30 days)
-                        rangeSelectorBar
-
-                        // Day-by-Day Adherence Timeline
-                        timelineSection
+                VStack(alignment: .leading, spacing: 16) {
+                    // Medication Filter (especially helpful for birth control or multi-pill tracking)
+                    if medications.count > 1 {
+                        medicationFilterPicker
                     }
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 16)
+
+                    // Hero Streak Card
+                    streakHeroCard
+
+                    // Range Selector (7, 14, 30 days)
+                    rangeSelectorBar
+
+                    // Metrics Grid
+                    metricsGrid
+
+                    // Multi-Day Pill Chain / Blister Pack Tracker
+                    blisterPackVisualTracker
+
+                    Spacer(minLength: 0)
                 }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 14)
             }
             .navigationTitle("Medication Streaks")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Done") {
+                    Button(role: .close) {
                         dismiss()
                     }
-                    .font(.body.weight(.bold))
-                    .foregroundStyle(.white)
+                    .accessibilityLabel("Close")
                 }
             }
         }
@@ -676,221 +670,6 @@ struct AdherenceHistorySheet: View {
                 )
         }
         .buttonStyle(.plain)
-    }
-
-    // MARK: - Day-by-Day Timeline Section
-
-    private var timelineSection: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Day-by-Day History")
-                .font(.title3.weight(.bold))
-                .foregroundStyle(.white)
-
-            ForEach(historyRecords) { record in
-                dayHistoryCard(record)
-            }
-        }
-    }
-
-    private func dayHistoryCard(_ record: DailyAdherenceRecord) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            // Header: Date & Status Badge
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        Text(record.formattedDayTitle)
-                            .font(.headline.weight(.bold))
-                            .foregroundStyle(.white)
-
-                        if record.isToday {
-                            Text("(Today)")
-                                .font(.caption.weight(.bold))
-                                .foregroundStyle(.mint)
-                        } else if record.isYesterday {
-                            Text("(Yesterday)")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.white.opacity(0.6))
-                        }
-                    }
-
-                    Text(record.date.formatted(.dateTime.month(.wide).day().year()))
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.white.opacity(0.7))
-                }
-
-                Spacer()
-
-                // Status Badge
-                HStack(spacing: 5) {
-                    if record.isPerfect {
-                        Image(systemName: "checkmark.circle.fill")
-                            .font(.caption.weight(.bold))
-                        Text("100% Perfect")
-                            .font(.caption.weight(.bold))
-                    } else if record.scheduledCount == 0 {
-                        Text("No Meds Scheduled")
-                            .font(.caption.weight(.medium))
-                    } else if record.isPartial {
-                        Image(systemName: "circle.dotted")
-                            .font(.caption.weight(.bold))
-                        Text("\(record.takenCount) of \(record.scheduledCount) taken")
-                            .font(.caption.weight(.bold))
-                    } else if record.isMissed {
-                        Image(systemName: "exclamationmark.circle.fill")
-                            .font(.caption.weight(.bold))
-                        Text("Missed")
-                            .font(.caption.weight(.bold))
-                    } else {
-                        // Pending today
-                        Text("\(record.takenCount) of \(record.scheduledCount) taken")
-                            .font(.caption.weight(.semibold))
-                    }
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .background(badgeBackgroundColor(for: record), in: Capsule())
-                .foregroundStyle(badgeForegroundColor(for: record))
-            }
-
-            // Doses List
-            if record.scheduledDoses.isEmpty {
-                Text("No medications were scheduled for this day.")
-                    .font(.caption)
-                    .foregroundStyle(.white.opacity(0.5))
-                    .padding(.vertical, 4)
-            } else {
-                VStack(spacing: 8) {
-                    ForEach(record.scheduledDoses) { dose in
-                        doseHistoryRow(dose: dose, on: record.date)
-                    }
-                }
-            }
-        }
-        .padding(16)
-        .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(record.isToday ? Color.white.opacity(0.08) : Color.white.opacity(0.04))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .stroke(
-                    record.isToday
-                        ? Color.mint.opacity(0.4)
-                        : (record.isPerfect ? Color.mint.opacity(0.18) : Color.white.opacity(0.07)),
-                    lineWidth: 1
-                )
-        )
-    }
-
-    private func doseHistoryRow(dose: ScheduledDose, on date: Date) -> some View {
-        let isTaken = doseLogs.contains {
-            $0.medicationID == dose.medication.id &&
-            $0.doseTime == dose.time &&
-            calendar.isDate($0.takenAt, inSameDayAs: date)
-        }
-
-        return Button {
-            toggleDose(dose: dose, on: date, currentlyTaken: isTaken)
-        } label: {
-            HStack(spacing: 12) {
-                // Circle checkbox
-                ZStack {
-                    Circle()
-                        .fill(isTaken ? Color.mint : Color.white.opacity(0.08))
-                        .frame(width: 26, height: 26)
-
-                    if isTaken {
-                        Image(systemName: "checkmark")
-                            .font(.system(size: 11, weight: .black))
-                            .foregroundStyle(Color(red: 0.04, green: 0.08, blue: 0.12))
-                    }
-                }
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(dose.medication.name)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(isTaken ? .white.opacity(0.6) : .white)
-                        .strikethrough(isTaken, color: .white.opacity(0.5))
-
-                    HStack(spacing: 4) {
-                        Image(systemName: dose.time.symbol)
-                            .font(.system(size: 9))
-                        Text("\(dose.time.title) · \(dose.time.displayTime)")
-                            .font(.caption2.weight(.medium))
-                    }
-                    .foregroundStyle(.white.opacity(0.6))
-                }
-
-                Spacer()
-
-                Text(isTaken ? "Logged" : "Not Logged")
-                    .font(.caption2.weight(.bold))
-                    .foregroundStyle(isTaken ? .mint : .white.opacity(0.45))
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(isTaken ? Color.mint.opacity(0.15) : Color.white.opacity(0.05), in: Capsule())
-            }
-            .padding(.vertical, 6)
-            .padding(.horizontal, 10)
-            .background(Color.white.opacity(0.03), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("\(dose.medication.name), \(dose.time.title), \(isTaken ? "Taken" : "Not taken")")
-    }
-
-    private func toggleDose(dose: ScheduledDose, on date: Date, currentlyTaken: Bool) {
-        withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
-            if currentlyTaken {
-                doseLogs.removeAll {
-                    $0.medicationID == dose.medication.id &&
-                    $0.doseTime == dose.time &&
-                    calendar.isDate($0.takenAt, inSameDayAs: date)
-                }
-            } else {
-                let logDate: Date
-                if calendar.isDateInToday(date) {
-                    logDate = Date.now
-                } else {
-                    var components = calendar.dateComponents([.year, .month, .day], from: date)
-                    components.hour = dose.time.hour
-                    components.minute = dose.time.minute
-                    logDate = calendar.date(from: components) ?? date
-                }
-
-                doseLogs.append(
-                    DoseLog(
-                        id: UUID(),
-                        medicationID: dose.medication.id,
-                        doseTime: dose.time,
-                        takenAt: logDate
-                    )
-                )
-            }
-        }
-    }
-
-    private func badgeBackgroundColor(for record: DailyAdherenceRecord) -> Color {
-        if record.isPerfect {
-            return Color.mint.opacity(0.2)
-        } else if record.isPartial {
-            return Color.orange.opacity(0.2)
-        } else if record.isMissed {
-            return Color.red.opacity(0.2)
-        } else {
-            return Color.white.opacity(0.08)
-        }
-    }
-
-    private func badgeForegroundColor(for record: DailyAdherenceRecord) -> Color {
-        if record.isPerfect {
-            return Color.mint
-        } else if record.isPartial {
-            return Color.orange
-        } else if record.isMissed {
-            return Color.red.opacity(0.9)
-        } else {
-            return Color.white.opacity(0.7)
-        }
     }
 }
 
