@@ -25,6 +25,10 @@ struct AddInsurancePlanView: View {
         "Kaiser"
     ]
     
+    private var hasUninsuredPlan: Bool {
+        InsurancePlanStore.loadPlans().contains(where: \.isUninsured)
+    }
+    
     var body: some View {
         NavigationStack {
             ZStack {
@@ -44,6 +48,10 @@ struct AddInsurancePlanView: View {
                             resultsSection
                         } else if !insuranceQuery.isEmpty {
                             emptyResultsSection
+                        }
+                        
+                        if !hasUninsuredPlan {
+                            uninsuredOption
                         }
                     }
                     .padding(.horizontal, 20)
@@ -176,8 +184,6 @@ struct AddInsurancePlanView: View {
                     }
                 }
             }
-            
-            uninsuredOption
 
             // Minimal Location Row (ZIP code, prefilled with sensible default)
             HStack(spacing: 12) {

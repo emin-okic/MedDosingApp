@@ -38,7 +38,7 @@ public struct InsurancePlan: Identifiable, Codable, Equatable, Hashable {
             nonPreferredBrandCopay: 0.0,
             specialtyCopay: 0.0,
             deductible: 0.0,
-            isActive: false
+            isActive: true
         )
     }
     
@@ -98,10 +98,16 @@ public enum InsurancePlanStore {
     private static let lastZipKey = "user_insurance_zipcode"
     
     public static func loadPlans() -> [InsurancePlan] {
-        guard let data = UserDefaults.standard.data(forKey: plansKey),
-              let plans = try? JSONDecoder().decode([InsurancePlan].self, from: data) else {
+        guard let data = UserDefaults.standard.data(forKey: plansKey) else {
+            let defaultPlans = [InsurancePlan.uninsured]
+            savePlans(defaultPlans)
+            return defaultPlans
+        }
+        
+        guard let plans = try? JSONDecoder().decode([InsurancePlan].self, from: data) else {
             return []
         }
+        
         return plans
     }
     
