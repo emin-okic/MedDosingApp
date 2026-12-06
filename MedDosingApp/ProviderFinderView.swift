@@ -188,16 +188,16 @@ struct ProviderFinderView: View {
                 Color(red: 0.04, green: 0.08, blue: 0.12)
                     .ignoresSafeArea()
 
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 18) {
-                        introductionCard
-                        searchCard
-                        resultsSection
-                        sourceNote
-                    }
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 16)
+                VStack(alignment: .leading, spacing: 12) {
+                    introductionCard
+                    searchCard
+                    resultsSection
+                    sourceNote
                 }
+                .padding(.horizontal, 20)
+                .padding(.top, 10)
+                .padding(.bottom, 8)
+                .frame(maxHeight: .infinity, alignment: .top)
                 .scrollDismissesKeyboard(.interactively)
             }
             .navigationTitle("Find Care")
@@ -219,22 +219,28 @@ struct ProviderFinderView: View {
     }
 
     private var introductionCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label("Care, closer to home", systemImage: "cross.case.fill")
-                .font(.caption.weight(.bold))
+        HStack(spacing: 12) {
+            Image(systemName: "cross.case.fill")
+                .font(.title3.weight(.semibold))
                 .foregroundStyle(.mint)
-                .textCase(.uppercase)
-                .tracking(0.8)
+                .frame(width: 40, height: 40)
+                .background(.mint.opacity(0.14), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 
-            Text("Find healthcare providers near you")
-                .font(.title2.weight(.bold))
-                .foregroundStyle(.white)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Find care nearby")
+                    .font(.headline.weight(.bold))
+                    .foregroundStyle(.white)
 
-            Text("Search the CMS NPI directory by ZIP code and specialty.")
-                .font(.subheadline)
-                .foregroundStyle(.white.opacity(0.68))
+                Text("Search the CMS NPI directory by ZIP and specialty.")
+                    .font(.caption)
+                    .foregroundStyle(.white.opacity(0.68))
+                    .lineLimit(2)
+            }
+
+            Spacer(minLength: 0)
         }
-        .padding(20)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             LinearGradient(
@@ -251,67 +257,59 @@ struct ProviderFinderView: View {
     }
 
     private var searchCard: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Search location")
-                .font(.headline)
-                .foregroundStyle(.white)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                providerSearchField("ZIP code", text: $zipCode, keyboardType: .numberPad)
+                    .frame(width: 96)
 
-            TextField("ZIP code", text: $zipCode)
-                .keyboardType(.numberPad)
-                .textContentType(.postalCode)
-                .submitLabel(.search)
-                .onSubmit {
+                providerSearchField("Specialty", text: $specialty, keyboardType: .default)
+
+                Button {
                     Task { await searchProviders() }
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 13)
-                .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .stroke(.white.opacity(0.12), lineWidth: 1)
-                )
-
-            TextField("Specialty (optional)", text: $specialty)
-                .textInputAutocapitalization(.words)
-                .submitLabel(.search)
-                .onSubmit {
-                    Task { await searchProviders() }
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 13)
-                .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .stroke(.white.opacity(0.12), lineWidth: 1)
-                )
-
-            Button {
-                Task { await searchProviders() }
-            } label: {
-                HStack {
-                    if isLoading {
-                        ProgressView()
-                            .tint(Color(red: 0.04, green: 0.08, blue: 0.12))
-                    } else {
-                        Image(systemName: "magnifyingglass")
+                } label: {
+                    Group {
+                        if isLoading {
+                            ProgressView()
+                                .tint(Color(red: 0.04, green: 0.08, blue: 0.12))
+                        } else {
+                            Image(systemName: "magnifyingglass")
+                        }
                     }
-
-                    Text(isLoading ? "Searching…" : "Find providers")
-                        .fontWeight(.bold)
+                    .frame(width: 44, height: 44)
+                    .background(Color.mint, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .foregroundStyle(Color(red: 0.04, green: 0.08, blue: 0.12))
                 }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 13)
-                .background(Color.mint, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
-                .foregroundStyle(Color(red: 0.04, green: 0.08, blue: 0.12))
+                .disabled(isLoading)
+                .accessibilityLabel(isLoading ? "Searching" : "Find providers")
             }
-            .disabled(isLoading)
         }
-        .padding(18)
+        .padding(12)
         .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .stroke(.white.opacity(0.1), lineWidth: 1)
         )
+    }
+
+    private func providerSearchField(
+        _ placeholder: String,
+        text: Binding<String>,
+        keyboardType: UIKeyboardType
+    ) -> some View {
+        TextField(placeholder, text: text)
+            .keyboardType(keyboardType)
+            .textInputAutocapitalization(keyboardType == .default ? .words : .never)
+            .submitLabel(.search)
+            .onSubmit {
+                Task { await searchProviders() }
+            }
+            .padding(.horizontal, 12)
+            .frame(height: 44)
+            .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .stroke(.white.opacity(0.12), lineWidth: 1)
+            )
     }
 
     @ViewBuilder
@@ -365,7 +363,7 @@ struct ProviderFinderView: View {
                     }
                     .padding(.trailing, 2)
                 }
-                .frame(maxHeight: 330)
+                .frame(maxHeight: 276)
                 .scrollIndicatorsFlash(onAppear: true)
             }
         }
