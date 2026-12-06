@@ -192,6 +192,7 @@ struct ProviderFinderView: View {
                     introductionCard
                     searchCard
                     resultsSection
+                        .frame(maxHeight: .infinity, alignment: .top)
                     sourceNote
                 }
                 .padding(.horizontal, 20)
@@ -363,7 +364,7 @@ struct ProviderFinderView: View {
                     }
                     .padding(.trailing, 2)
                 }
-                .frame(maxHeight: 276)
+                .frame(maxHeight: .infinity)
                 .scrollIndicatorsFlash(onAppear: true)
             }
         }
