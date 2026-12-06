@@ -1154,9 +1154,6 @@ private struct MedicationsManagementView: View {
     @State private var searchText = ""
     @State private var selectedMedicationToEdit: Medication?
     @State private var isShowingAddMedication = false
-    @State private var isShowingACAList = false
-    @State private var prefilledACAMed: ACAPreventiveMedication?
-    @State private var isShowingAddFromACA = false
 
     private var filteredMedications: [Medication] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1183,8 +1180,6 @@ private struct MedicationsManagementView: View {
                     .ignoresSafeArea()
 
                 VStack(alignment: .leading, spacing: 12) {
-                    acaBrowseCard
-
                     if !medications.isEmpty {
                         statsBanner
                     }
@@ -1251,61 +1246,9 @@ private struct MedicationsManagementView: View {
                 .presentationDragIndicator(.visible)
                 .preferredColorScheme(.dark)
             }
-            .sheet(isPresented: $isShowingACAList) {
-                ACAPreventiveListView { selectedMed in
-                    prefilledACAMed = selectedMed
-                    isShowingAddFromACA = true
-                }
-            }
-            .sheet(isPresented: $isShowingAddFromACA) {
-                AddMedicationSheet(
-                    initialName: prefilledACAMed?.name ?? "",
-                    initialCost: 0.0
-                ) { newMed in
-                    onAddMedication(newMed)
-                }
-                .presentationDragIndicator(.visible)
-                .preferredColorScheme(.dark)
-            }
         }
         .tint(.mint)
         .preferredColorScheme(.dark)
-    }
-
-    private var acaBrowseCard: some View {
-        Button {
-            isShowingACAList = true
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "shield.checkmark.fill")
-                    .font(.title3)
-                    .foregroundStyle(.mint)
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("ACA $0 Copay Preventive Drug List")
-                        .font(.subheadline.weight(.bold))
-                        .foregroundStyle(.white)
-                    Text("Search 340+ federally mandated $0 copay medications.")
-                        .font(.caption)
-                        .foregroundStyle(.white.opacity(0.8))
-                        .lineLimit(1)
-                }
-
-                Spacer()
-
-                Image(systemName: "chevron.right")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(.mint)
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 11)
-            .background(.mint.opacity(0.12), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(.mint.opacity(0.3), lineWidth: 1)
-            )
-        }
-        .buttonStyle(.plain)
     }
 
     private var statsBanner: some View {
