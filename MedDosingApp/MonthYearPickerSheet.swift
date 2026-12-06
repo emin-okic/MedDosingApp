@@ -24,7 +24,7 @@ struct MonthYearPickerSheet: View {
                 Color(red: 0.04, green: 0.08, blue: 0.12)
                     .ignoresSafeArea()
 
-                VStack(spacing: 20) {
+                VStack(spacing: 12) {
                     // Year selector: < 2026 >
                     HStack {
                         Button {
@@ -33,9 +33,9 @@ struct MonthYearPickerSheet: View {
                             }
                         } label: {
                             Image(systemName: "chevron.left")
-                                .font(.title3.weight(.bold))
+                                .font(.subheadline.weight(.bold))
                                 .foregroundStyle(.mint)
-                                .frame(width: 44, height: 44)
+                                .frame(width: 36, height: 36)
                                 .background(.white.opacity(0.08), in: Circle())
                         }
                         .accessibilityLabel("Previous year")
@@ -43,7 +43,7 @@ struct MonthYearPickerSheet: View {
                         Spacer()
 
                         Text(String(pickerYear))
-                            .font(.title2.weight(.bold))
+                            .font(.title3.weight(.bold))
                             .foregroundStyle(.white)
 
                         Spacer()
@@ -54,25 +54,25 @@ struct MonthYearPickerSheet: View {
                             }
                         } label: {
                             Image(systemName: "chevron.right")
-                                .font(.title3.weight(.bold))
+                                .font(.subheadline.weight(.bold))
                                 .foregroundStyle(.mint)
-                                .frame(width: 44, height: 44)
+                                .frame(width: 36, height: 36)
                                 .background(.white.opacity(0.08), in: Circle())
                         }
                         .accessibilityLabel("Next year")
                     }
                     .padding(.horizontal, 20)
-                    .padding(.top, 12)
+                    .padding(.top, 8)
 
                     // 12 Months Grid (3 columns x 4 rows)
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 8) {
                         ForEach(1...12, id: \.self) { monthIndex in
                             monthCell(monthIndex: monthIndex)
                         }
                     }
                     .padding(.horizontal, 20)
 
-                    Spacer()
+                    Spacer(minLength: 0)
 
                     // Quick Jump to Today Button
                     Button {
@@ -83,16 +83,16 @@ struct MonthYearPickerSheet: View {
                             Image(systemName: "calendar.badge.clock")
                                 .font(.subheadline.weight(.semibold))
                             Text("Jump to Today")
-                                .font(.headline.weight(.semibold))
+                                .font(.subheadline.weight(.bold))
                         }
                         .foregroundStyle(Color(red: 0.04, green: 0.08, blue: 0.12))
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 14)
-                        .background(Color.mint, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .padding(.vertical, 12)
+                        .background(Color.mint, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
                     .accessibilityLabel("Jump to today's date")
                     .padding(.horizontal, 20)
-                    .padding(.bottom, 20)
+                    .padding(.bottom, 10)
                 }
             }
             .navigationTitle("Select Month & Year")
@@ -140,9 +140,9 @@ struct MonthYearPickerSheet: View {
             }
             dismiss()
         } label: {
-            VStack(spacing: 6) {
+            VStack(spacing: 3) {
                 Text(monthName)
-                    .font(.headline.weight(.bold))
+                    .font(.subheadline.weight(.bold))
                     .foregroundStyle(isSelected ? Color(red: 0.04, green: 0.08, blue: 0.12) : .white)
 
                 if let adherence = adherence {
@@ -156,13 +156,13 @@ struct MonthYearPickerSheet: View {
                 }
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 14)
+            .padding(.vertical, 9)
             .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .fill(isSelected ? Color.mint : Color.white.opacity(0.06))
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .stroke(isCurrentMonth && !isSelected ? Color.mint.opacity(0.6) : Color.white.opacity(0.08), lineWidth: isCurrentMonth && !isSelected ? 1.5 : 1)
             )
         }
