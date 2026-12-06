@@ -465,7 +465,17 @@ struct ProviderResultRow: View {
 
 struct ProviderDetailView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
+    @State private var showingMapConfirmation = false
+
     let provider: NPPESProvider
+
+    private var mapsURL: URL? {
+        guard let address = provider.formattedAddress else { return nil }
+        var components = URLComponents(string: "https://maps.apple.com/")
+        components?.queryItems = [URLQueryItem(name: "address", value: address)]
+        return components?.url
+    }
 
     var body: some View {
         NavigationStack {
@@ -473,10 +483,9 @@ struct ProviderDetailView: View {
                 Color(red: 0.04, green: 0.08, blue: 0.12)
                     .ignoresSafeArea()
 
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 18) {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Image(systemName: "stethoscope")
+                VStack(alignment: .leading, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Image(systemName: "stethoscope")
                                 .font(.title2.weight(.semibold))
                                 .foregroundStyle(.mint)
                                 .frame(width: 52, height: 52)
@@ -516,11 +525,50 @@ struct ProviderDetailView: View {
                                 .font(.headline)
                                 .foregroundStyle(.white)
 
-                            if let address = provider.formattedAddress {
-                                Label(address, systemImage: "mappin.and.ellipse")
-                                    .font(.subheadline)
-                                    .foregroundStyle(.white.opacity(0.75))
-                                    .fixedSize(horizontal: false, vertical: true)
+                            if let address = provider.practiceAddress {
+                                Button {
+                                    showingMapConfirmation = true
+                                } label: {
+                                    HStack(alignment: .top, spacing: 10) {
+                                        Image(systemName: "mappin.and.ellipse")
+                                            .foregroundStyle(.mint)
+                                            .frame(width: 22)
+
+                                        VStack(alignment: .leading, spacing: 3) {
+                                            if let street = address.address1, !street.isEmpty {
+                                                Text(street)
+                                                    .font(.subheadline.weight(.semibold))
+                                                    .foregroundStyle(.white)
+                                            }
+
+                                            if let city = address.city, let state = address.state {
+                                                Text("\(city), \(state)")
+                                                    .font(.subheadline)
+                                                    .foregroundStyle(.white.opacity(0.75))
+                                            }
+
+                                            if let postalCode = address.postalCode, !postalCode.isEmpty {
+                                                Text(postalCode)
+                                                    .font(.subheadline)
+                                                    .foregroundStyle(.white.opacity(0.75))
+                                            }
+
+                                            Text("Tap to open in Maps")
+                                                .font(.caption2.weight(.semibold))
+                                                .foregroundStyle(.mint)
+                                        }
+
+                                        Spacer(minLength: 8)
+
+                                        Image(systemName: "arrow.up.right")
+                                            .font(.caption.weight(.bold))
+                                            .foregroundStyle(.mint.opacity(0.85))
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("Open provider address in Maps")
+                                .accessibilityHint("Double tap to choose a maps app")
                             }
 
                             if let phone = provider.phoneNumber,
@@ -550,17 +598,35 @@ struct ProviderDetailView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .padding(20)
-                }
+                .frame(maxHeight: .infinity, alignment: .top)
             }
-            .navigationTitle("Provider details")
+            .navigationTitle("Provider Details")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Done") {
+                    Button {
                         dismiss()
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(.mint)
+                            .frame(width: 30, height: 30)
+                            .background(.white.opacity(0.08), in: Circle())
                     }
-                    .foregroundStyle(.mint)
+                    .accessibilityLabel("Close provider details")
                 }
+            }
+            .confirmationDialog(
+                "Open this address in Maps?",
+                isPresented: $showingMapConfirmation,
+                titleVisibility: .visible
+            ) {
+                Button("Open in Maps") {
+                    if let mapsURL {
+                        openURL(mapsURL)
+                    }
+                }
+                Button("Cancel", role: .cancel) {}
             }
             .tint(.mint)
         }
