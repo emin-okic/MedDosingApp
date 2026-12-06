@@ -22,13 +22,9 @@ struct ContentView: View {
     @State private var isShowingInsurancePlans = false
     @State private var activeInsurancePlan: InsurancePlan? = InsurancePlanStore.getActivePlan()
     @State private var selectedInsightPage = 0
-    @State private var insightIsMovingForward = true
-    @State private var insightDragOffset: CGFloat = 0
-    @State private var isDraggingInsights = false
 
     private var isInsightRotationPaused: Bool {
         scenePhase != .active ||
-        isDraggingInsights ||
         selectedMedication != nil ||
         isShowingMedicationsList ||
         isShowingMonthPicker ||
@@ -194,7 +190,9 @@ struct ContentView: View {
                 return
             }
             guard !Task.isCancelled, !isInsightRotationPaused else { return }
-            setInsightPage((selectedInsightPage + 1) % 3, forward: true)
+            withAnimation(.spring(response: 0.5, dampingFraction: 0.85)) {
+                selectedInsightPage = (selectedInsightPage + 1) % 3
+            }
         }
     }
 
@@ -342,62 +340,31 @@ struct ContentView: View {
 
     private var insightsPager: some View {
         VStack(spacing: 6) {
-            ZStack {
-                Group {
-                    switch selectedInsightPage {
-                    case 0:
-                        monthlyAdherenceBanner
-                    case 1:
-                        progressCard
-                    default:
-                        upcomingRefillsCard
-                    }
-                }
-                .id(selectedInsightPage)
-                .offset(x: insightDragOffset * 0.3)
-                .transition(
-                    .asymmetric(
-                        insertion: .move(edge: insightIsMovingForward ? .trailing : .leading)
-                            .combined(with: .opacity)
-                            .combined(with: .scale(scale: 0.96)),
-                        removal: .move(edge: insightIsMovingForward ? .leading : .trailing)
-                            .combined(with: .opacity)
-                            .combined(with: .scale(scale: 0.96))
-                    )
-                )
+            TabView(selection: $selectedInsightPage) {
+                monthlyAdherenceBanner
+                    .padding(.horizontal, 1)
+                    .padding(.vertical, 1)
+                    .tag(0)
+
+                progressCard
+                    .padding(.horizontal, 1)
+                    .padding(.vertical, 1)
+                    .tag(1)
+
+                upcomingRefillsCard
+                    .padding(.horizontal, 1)
+                    .padding(.vertical, 1)
+                    .tag(2)
             }
-            .frame(height: 116)
-            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 20)
-                    .onChanged { value in
-                        guard abs(value.translation.width) > abs(value.translation.height) else { return }
-                        if !isDraggingInsights {
-                            isDraggingInsights = true
-                        }
-                        insightDragOffset = value.translation.width
-                    }
-                    .onEnded { value in
-                        defer {
-                            isDraggingInsights = false
-                            withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
-                                insightDragOffset = 0
-                            }
-                        }
-                        guard abs(value.translation.width) > abs(value.translation.height) else { return }
-                        let projected = value.predictedEndTranslation.width
-                        if value.translation.width < -40 || projected < -80 {
-                            setInsightPage((selectedInsightPage + 1) % 3, forward: true)
-                        } else if value.translation.width > 40 || projected > 80 {
-                            setInsightPage((selectedInsightPage + 2) % 3, forward: false)
-                        }
-                    }
-            )
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            .frame(height: 118)
 
             HStack(spacing: 6) {
                 ForEach(0..<3, id: \.self) { page in
                     Button {
-                        setInsightPage(page, forward: page >= selectedInsightPage)
+                        withAnimation(.spring(response: 0.5, dampingFraction: 0.85)) {
+                            selectedInsightPage = page
+                        }
                     } label: {
                         Capsule()
                             .fill(page == selectedInsightPage ? Color.mint : Color.white.opacity(0.25))
@@ -411,16 +378,6 @@ struct ContentView: View {
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Dashboard insight page \(selectedInsightPage + 1) of 3")
             .accessibilityHint("Automatically rotates every few seconds. Swipe or tap indicators to switch between monthly adherence, daily progress, and upcoming refills.")
-        }
-    }
-
-    private func setInsightPage(_ newPage: Int, forward: Bool) {
-        let wrapped = ((newPage % 3) + 3) % 3
-        guard wrapped != selectedInsightPage else { return }
-        insightIsMovingForward = forward
-        insightDragOffset = 0
-        withAnimation(.spring(response: 0.6, dampingFraction: 0.86)) {
-            selectedInsightPage = wrapped
         }
     }
 
