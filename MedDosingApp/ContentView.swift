@@ -1279,6 +1279,15 @@ private struct AddMedicationSheet: View {
 
     let onSave: (Medication) -> Void
 
+    private enum ActivePicker: Equatable {
+        case medicationQuickPick
+        case monthlyCost
+        case refillReminder
+        case dailyFrequency
+        case doseTimes
+        case daysOfWeek
+    }
+
     @State private var currentStep = 1
     @State private var medicationName: String
     @State private var monthlyCost: Double
@@ -1286,6 +1295,7 @@ private struct AddMedicationSheet: View {
     @State private var selectedDays = Set(Weekday.allCases)
     @State private var selectedTimes: Set<DoseTime> = [.morning]
     @State private var nextRefillDate: Date?
+    @State private var activePicker: ActivePicker?
 
     @FocusState private var isNameFieldFocused: Bool
     @State private var isSuggestionsDismissed = false
@@ -1346,18 +1356,16 @@ private struct AddMedicationSheet: View {
         return date.formatted(.dateTime.month(.abbreviated).day().year())
     }
 
-    private var doseTimesDisplayText: String {
-        let ordered = DoseTime.allCases.filter { selectedTimes.contains($0) }
-        if ordered.count == 1, let only = ordered.first {
-            return "\(only.title) (\(only.displayTime))"
-        }
-        return ordered.map(\.title).joined(separator: ", ")
+    private var orderedSelectedTimes: [DoseTime] {
+        DoseTime.allCases.filter { selectedTimes.contains($0) }
     }
 
     private var daysDisplayText: String {
         let weekdays: Set<Weekday> = [.monday, .tuesday, .wednesday, .thursday, .friday]
         let weekends: Set<Weekday> = [.saturday, .sunday]
-        if selectedDays.count == Weekday.allCases.count {
+        if selectedDays.isEmpty {
+            return "Select days"
+        } else if selectedDays.count == Weekday.allCases.count {
             return "Every day"
         } else if selectedDays == weekdays {
             return "Weekdays (Mon–Fri)"
@@ -1369,6 +1377,17 @@ private struct AddMedicationSheet: View {
                 .map { String($0.accessibilityName.prefix(3)) }
                 .joined(separator: ", ")
         }
+    }
+
+    private var isDoseTimeOverlayPresented: Binding<Bool> {
+        Binding(
+            get: { activePicker == .doseTimes },
+            set: { isPresented in
+                if !isPresented, activePicker == .doseTimes {
+                    activePicker = nil
+                }
+            }
+        )
     }
 
     var body: some View {
@@ -1398,7 +1417,10 @@ private struct AddMedicationSheet: View {
                 bottomActionArea
             }
             .ignoresSafeArea(.keyboard, edges: .bottom)
+
+            activePickerOverlay
         }
+        .animation(.spring(response: 0.24, dampingFraction: 0.86), value: activePicker)
         .tint(.mint)
         .preferredColorScheme(.dark)
         .sheet(isPresented: $isShowingCustomCostSheet) {
@@ -1415,13 +1437,100 @@ private struct AddMedicationSheet: View {
         }
     }
 
+    // MARK: - In-Sheet Popover Overlays
+
+    @ViewBuilder
+    private var activePickerOverlay: some View {
+        switch activePicker {
+        case .medicationQuickPick:
+            MedicationQuickPickOverlay(
+                selectedName: medicationName,
+                onSelectDrug: { drug in
+                    applySuggestedDrug(drug)
+                },
+                onSelectACA: { aca in
+                    isNameFieldFocused = false
+                    isSuggestionsDismissed = true
+                    medicationName = aca.name
+                    monthlyCost = 0.0
+                },
+                onDismiss: dismissActivePicker
+            )
+
+        case .monthlyCost:
+            MonthlyCostPickerOverlay(
+                monthlyCost: $monthlyCost,
+                isACAPreventive: isACAPreventive,
+                onChooseCustom: {
+                    customCostText = monthlyCost > 0 ? String(format: "%.2f", monthlyCost) : ""
+                    isShowingCustomCostSheet = true
+                },
+                onDismiss: dismissActivePicker
+            )
+
+        case .refillReminder:
+            RefillReminderPickerOverlay(
+                nextRefillDate: $nextRefillDate,
+                onChooseCustomDate: {
+                    draftRefillDate = nextRefillDate ?? (Calendar.current.date(byAdding: .day, value: 30, to: .now) ?? .now)
+                    isShowingCustomRefillSheet = true
+                },
+                onDismiss: dismissActivePicker
+            )
+
+        case .dailyFrequency:
+            DailyFrequencyPickerOverlay(
+                selectedFrequency: $selectedFrequency,
+                selectedTimes: $selectedTimes,
+                onDismiss: dismissActivePicker
+            )
+
+        case .doseTimes:
+            DoseTimePickerOverlay(
+                isPresented: isDoseTimeOverlayPresented,
+                selection: $selectedTimes,
+                title: "Time of day to take dose",
+                subtitle: "Select all that apply"
+            ) { updated in
+                if !updated.isEmpty {
+                    selectedFrequency = min(updated.count, 3)
+                }
+            }
+
+        case .daysOfWeek:
+            WeekdayPickerOverlay(
+                selectedDays: $selectedDays,
+                onDismiss: dismissActivePicker
+            )
+
+        case nil:
+            EmptyView()
+        }
+    }
+
+    private func openPicker(_ picker: ActivePicker) {
+        isNameFieldFocused = false
+        isSuggestionsDismissed = true
+        withAnimation(.spring(response: 0.25, dampingFraction: 0.86)) {
+            activePicker = picker
+        }
+    }
+
+    private func dismissActivePicker() {
+        withAnimation(.spring(response: 0.24, dampingFraction: 0.86)) {
+            activePicker = nil
+        }
+    }
+
     // MARK: - Header
 
     private var topHeader: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
                 Button {
-                    if currentStep == 1 {
+                    if activePicker != nil {
+                        dismissActivePicker()
+                    } else if currentStep == 1 {
                         dismiss()
                     } else {
                         withAnimation(.easeInOut(duration: 0.22)) {
@@ -1543,40 +1652,17 @@ private struct AddMedicationSheet: View {
                     .accessibilityLabel("Clear medication name")
                 }
 
-                Menu {
-                    Section("Common Medications") {
-                        ForEach(PrescriptionDrugDatabase.commonRxDrugs.prefix(5)) { drug in
-                            Button(drug.name) {
-                                applySuggestedDrug(drug)
-                            }
-                        }
-                    }
-
-                    Section("ADHD") {
-                        ForEach(PrescriptionDrugDatabase.adhdDrugs.prefix(5)) { drug in
-                            Button(drug.name) {
-                                applySuggestedDrug(drug)
-                            }
-                        }
-                    }
-
-                    Section("ACA $0 Preventive") {
-                        ForEach(ACAPreventiveDatabase.medications.prefix(4)) { aca in
-                            Button(aca.name) {
-                                isNameFieldFocused = false
-                                isSuggestionsDismissed = true
-                                medicationName = aca.name
-                                monthlyCost = 0.0
-                            }
-                        }
-                    }
+                Button {
+                    openPicker(.medicationQuickPick)
                 } label: {
                     Image(systemName: "chevron.down")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.white.opacity(0.65))
+                        .foregroundStyle(activePicker == .medicationQuickPick ? .mint : .white.opacity(0.65))
+                        .rotationEffect(.degrees(activePicker == .medicationQuickPick ? 180 : 0))
                         .frame(width: 32, height: 36)
                         .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
                 .accessibilityLabel("Choose medication from list")
             }
             .padding(.horizontal, 20)
@@ -1661,80 +1747,32 @@ private struct AddMedicationSheet: View {
     }
 
     private var monthlyCostRow: some View {
-        Menu {
-            ForEach([0.0, 5.0, 10.0, 20.0, 50.0], id: \.self) { amount in
-                Button {
-                    monthlyCost = amount
-                } label: {
-                    HStack {
-                        Text(amount == 0 ? "$0.00 (Free)" : "\(amount.formatted(.currency(code: Locale.current.currency?.identifier ?? "USD"))) / mo")
-                        if monthlyCost == amount {
-                            Image(systemName: "checkmark")
-                        }
-                    }
-                }
-            }
-
-            Divider()
-
-            Button {
-                customCostText = monthlyCost > 0 ? String(format: "%.2f", monthlyCost) : ""
-                isShowingCustomCostSheet = true
-            } label: {
-                Label("Custom amount...", systemImage: "pencil")
-            }
+        Button {
+            openPicker(.monthlyCost)
         } label: {
             dropdownRowContent(
                 label: "Monthly cost",
                 badge: isACAPreventive ? "ACA $0 Mandate" : nil,
                 value: "\(formattedMonthlyCost) / mo",
-                valueColor: monthlyCost == 0 ? .mint : .white
+                valueColor: monthlyCost == 0 ? .mint : .white,
+                isExpanded: activePicker == .monthlyCost
             )
         }
         .buttonStyle(.plain)
-        .simultaneousGesture(TapGesture().onEnded {
-            isNameFieldFocused = false
-        })
     }
 
     private var refillReminderRow: some View {
-        Menu {
-            Button {
-                nextRefillDate = nil
-            } label: {
-                HStack {
-                    Text("Off")
-                    if nextRefillDate == nil {
-                        Image(systemName: "checkmark")
-                    }
-                }
-            }
-
-            ForEach([14, 30, 60, 90], id: \.self) { daysAhead in
-                Button("In \(daysAhead) days") {
-                    nextRefillDate = Calendar.current.date(byAdding: .day, value: daysAhead, to: .now)
-                }
-            }
-
-            Divider()
-
-            Button {
-                draftRefillDate = nextRefillDate ?? (Calendar.current.date(byAdding: .day, value: 30, to: .now) ?? .now)
-                isShowingCustomRefillSheet = true
-            } label: {
-                Label("Choose custom date...", systemImage: "calendar")
-            }
+        Button {
+            openPicker(.refillReminder)
         } label: {
             dropdownRowContent(
                 label: "Refill reminder",
                 value: refillDisplayText,
-                valueColor: nextRefillDate == nil ? .white.opacity(0.65) : .white
+                valueColor: nextRefillDate == nil ? .white.opacity(0.65) : .white,
+                isExpanded: activePicker == .refillReminder
             )
         }
         .buttonStyle(.plain)
-        .simultaneousGesture(TapGesture().onEnded {
-            isNameFieldFocused = false
-        })
     }
 
     // MARK: - Step 2: Dosing Schedule
@@ -1756,109 +1794,84 @@ private struct AddMedicationSheet: View {
     }
 
     private var frequencyRow: some View {
-        Menu {
-            ForEach(1...3, id: \.self) { count in
-                Button {
-                    selectedFrequency = count
-                    selectedTimes = Set(DoseTime.allCases.prefix(count))
-                } label: {
-                    HStack {
-                        Text("\(count)x daily")
-                        if selectedFrequency == count {
-                            Image(systemName: "checkmark")
-                        }
-                    }
-                }
-            }
+        Button {
+            openPicker(.dailyFrequency)
         } label: {
             dropdownRowContent(
                 label: "Daily frequency",
-                value: "\(selectedFrequency)x daily"
+                value: "\(selectedFrequency)x daily",
+                isExpanded: activePicker == .dailyFrequency
             )
         }
         .buttonStyle(.plain)
     }
 
     private var doseTimesRow: some View {
-        Menu {
-            ForEach(DoseTime.allCases) { time in
-                Button {
-                    toggleTime(time)
-                } label: {
-                    HStack {
-                        Label("\(time.title) • \(time.displayTime)", systemImage: time.symbol)
-                        if selectedTimes.contains(time) {
-                            Image(systemName: "checkmark")
-                        }
-                    }
-                }
-                .menuActionDismissBehavior(.disabled)
-            }
+        Button {
+            openPicker(.doseTimes)
         } label: {
-            dropdownRowContent(
-                label: "Time of dose",
-                value: doseTimesDisplayText
-            )
-        }
-        .buttonStyle(.plain)
-    }
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Time of day to take dose")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.white.opacity(0.55))
 
-    private var daysOfWeekRow: some View {
-        Menu {
-            Section("Quick Presets") {
-                Button {
-                    selectedDays = Set(Weekday.allCases)
-                } label: {
-                    HStack {
-                        Text("Every day")
-                        if selectedDays.count == Weekday.allCases.count {
-                            Image(systemName: "checkmark")
-                        }
-                    }
-                }
-
-                Button {
-                    selectedDays = [.monday, .tuesday, .wednesday, .thursday, .friday]
-                } label: {
-                    HStack {
-                        Text("Weekdays (Mon–Fri)")
-                        if selectedDays == [.monday, .tuesday, .wednesday, .thursday, .friday] {
-                            Image(systemName: "checkmark")
-                        }
-                    }
-                }
-
-                Button {
-                    selectedDays = [.saturday, .sunday]
-                } label: {
-                    HStack {
-                        Text("Weekends (Sat–Sun)")
-                        if selectedDays == [.saturday, .sunday] {
-                            Image(systemName: "checkmark")
-                        }
-                    }
-                }
-            }
-
-            Section("Specific Days") {
-                ForEach(Weekday.allCases) { day in
-                    Button {
-                        toggleDay(day)
-                    } label: {
-                        HStack {
-                            Text(day.accessibilityName)
-                            if selectedDays.contains(day) {
-                                Image(systemName: "checkmark")
+                    if orderedSelectedTimes.isEmpty {
+                        Text("Select dose times")
+                            .font(.title3.weight(.semibold))
+                            .foregroundStyle(.orange)
+                    } else {
+                        HStack(spacing: 6) {
+                            ForEach(orderedSelectedTimes) { time in
+                                HStack(spacing: 5) {
+                                    Image(systemName: time.symbol)
+                                        .font(.system(size: 11, weight: .bold))
+                                    Text(time.title)
+                                        .font(.caption.weight(.bold))
+                                }
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 6)
+                                .background(Color.mint.opacity(0.18), in: Capsule())
+                                .foregroundStyle(.mint)
+                                .overlay(
+                                    Capsule()
+                                        .stroke(Color.mint.opacity(0.35), lineWidth: 1)
+                                )
                             }
                         }
                     }
-                    .menuActionDismissBehavior(.disabled)
                 }
+
+                Spacer(minLength: 8)
+
+                Image(systemName: "chevron.down")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(activePicker == .doseTimes ? .mint : .white.opacity(0.65))
+                    .rotationEffect(.degrees(activePicker == .doseTimes ? 180 : 0))
             }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 16)
+            .background(activePicker == .doseTimes ? Color.mint.opacity(0.06) : Color.clear)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Time of day to take dose")
+        .accessibilityValue(
+            orderedSelectedTimes.isEmpty
+                ? "None selected"
+                : orderedSelectedTimes.map(\.title).joined(separator: ", ")
+        )
+    }
+
+    private var daysOfWeekRow: some View {
+        Button {
+            openPicker(.daysOfWeek)
         } label: {
             dropdownRowContent(
                 label: "Days of week",
-                value: daysDisplayText
+                value: daysDisplayText,
+                valueColor: selectedDays.isEmpty ? .orange : .white,
+                isExpanded: activePicker == .daysOfWeek
             )
         }
         .buttonStyle(.plain)
@@ -1912,7 +1925,8 @@ private struct AddMedicationSheet: View {
         label: String,
         badge: String? = nil,
         value: String,
-        valueColor: Color = .white
+        valueColor: Color = .white,
+        isExpanded: Bool = false
     ) -> some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
@@ -1938,10 +1952,12 @@ private struct AddMedicationSheet: View {
 
             Image(systemName: "chevron.down")
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.white.opacity(0.65))
+                .foregroundStyle(isExpanded ? .mint : .white.opacity(0.65))
+                .rotationEffect(.degrees(isExpanded ? 180 : 0))
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 16)
+        .background(isExpanded ? Color.mint.opacity(0.06) : Color.clear)
         .contentShape(Rectangle())
     }
 
@@ -2061,25 +2077,6 @@ private struct AddMedicationSheet: View {
         try? await Task.sleep(nanoseconds: 250_000_000)
         guard !Task.isCancelled else { return }
         rxNormSuggestions = await RxNormDrugService.shared.search(query: trimmedName, limit: 3)
-    }
-
-    private func toggleTime(_ time: DoseTime) {
-        if selectedTimes.contains(time) {
-            guard selectedTimes.count > 1 else { return }
-            selectedTimes.remove(time)
-        } else {
-            selectedTimes.insert(time)
-        }
-        selectedFrequency = min(selectedTimes.count, 3)
-    }
-
-    private func toggleDay(_ day: Weekday) {
-        if selectedDays.contains(day) {
-            guard selectedDays.count > 1 else { return }
-            selectedDays.remove(day)
-        } else {
-            selectedDays.insert(day)
-        }
     }
 
     private func saveMedication() {
@@ -2761,18 +2758,18 @@ struct ScheduledDose: Identifiable {
     }
 }
 
-enum DoseTime: String, CaseIterable, Identifiable, Hashable, Codable {
+public enum DoseTime: String, CaseIterable, Identifiable, Hashable, Codable {
     case morning
     case afternoon
     case night
 
-    var id: String { rawValue }
+    public var id: String { rawValue }
 
-    var title: String {
+    public var title: String {
         rawValue.capitalized
     }
 
-    var symbol: String {
+    public var symbol: String {
         switch self {
         case .morning: "sunrise.fill"
         case .afternoon: "sun.max.fill"
@@ -2780,7 +2777,7 @@ enum DoseTime: String, CaseIterable, Identifiable, Hashable, Codable {
         }
     }
 
-    var hour: Int {
+    public var hour: Int {
         switch self {
         case .morning: 8
         case .afternoon: 13
@@ -2788,11 +2785,11 @@ enum DoseTime: String, CaseIterable, Identifiable, Hashable, Codable {
         }
     }
 
-    var minute: Int { 0 }
+    public var minute: Int { 0 }
 
-    var sortOrder: Int { hour }
+    public var sortOrder: Int { hour }
 
-    var displayTime: String {
+    public var displayTime: String {
         DateComponents(hour: hour, minute: minute).date?.formatted(date: .omitted, time: .shortened) ?? ""
     }
 }
