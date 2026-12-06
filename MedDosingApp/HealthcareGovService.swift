@@ -290,6 +290,12 @@ final class HealthcareGovService: Sendable {
     
     /// Queries the plan's formulary on Healthcare.gov to determine the copay for a medication.
     func calculateDrugPrice(medicationName: String, plan: InsurancePlan) async -> Double {
+        // Uninsured users pay the catalog's cash price. This is also the value
+        // that can be compared against a pharmacy coupon such as GoodRx.
+        if plan.isUninsured {
+            return PrescriptionDrugDatabase.findMatch(for: medicationName)?.typicalRetailPrice ?? 0.0
+        }
+
         // 1. If it's an ACA Preventive Drug, federal law & app guidelines mandate $0 copay.
         if ACAPreventiveDatabase.isACAPreventive(name: medicationName) {
             return 0.0
@@ -357,9 +363,17 @@ final class HealthcareGovService: Sendable {
         for med in medications {
             var updated = med
             
-            // Only medications verified as ACA preventive care keep the $0 price.
-            // A manually-entered $0 should not block the selected plan's estimate.
-            if updated.isACAPreventive || ACAPreventiveDatabase.isACAPreventive(name: updated.name) {
+            if plan.isUninsured {
+                // Cash pricing should apply to every catalog medication, including
+                // drugs that are $0 only when covered as ACA preventive care.
+                if let drug = PrescriptionDrugDatabase.findMatch(for: updated.name) {
+                    updated.monthlyCost = drug.typicalRetailPrice
+                    updatedCount += 1
+                } else {
+                    // Keep a manually entered price when no local cash-price match exists.
+                    preservedCount += 1
+                }
+            } else if updated.isACAPreventive || ACAPreventiveDatabase.isACAPreventive(name: updated.name) {
                 updated.monthlyCost = 0.0
                 preservedCount += 1
             } else {

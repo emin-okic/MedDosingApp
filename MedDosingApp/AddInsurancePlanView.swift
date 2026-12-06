@@ -177,6 +177,8 @@ struct AddInsurancePlanView: View {
                 }
             }
             
+            uninsuredOption
+
             // Minimal Location Row (ZIP code, prefilled with sensible default)
             HStack(spacing: 12) {
                 Image(systemName: "mappin.circle.fill")
@@ -218,6 +220,39 @@ struct AddInsurancePlanView: View {
         }
     }
     
+    private var uninsuredOption: some View {
+        Button {
+            saveAndDismiss(plan: .uninsured)
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "banknote.fill")
+                    .font(.system(size: 18))
+                    .foregroundStyle(.mint)
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("I’m Uninsured")
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(.white)
+                    Text("Use cash prices, including coupon discounts when available.")
+                        .font(.caption)
+                        .foregroundStyle(.white.opacity(0.65))
+                        .multilineTextAlignment(.leading)
+                }
+
+                Spacer()
+                Image(systemName: "plus.circle.fill")
+                    .foregroundStyle(.mint)
+            }
+            .padding(14)
+            .background(.mint.opacity(0.10), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .stroke(.mint.opacity(0.35), lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
     private var loadingSection: some View {
         HStack(spacing: 12) {
             ProgressView()
