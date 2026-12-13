@@ -30,7 +30,7 @@ public struct DoseTimePickerOverlay: View {
 
     private var selectionSummary: String {
         if orderedSelection.isEmpty {
-            return "Select at least 1 time to save"
+            return "No dose times scheduled"
         }
         return "Selected: \(orderedSelection.map(\.title).joined(separator: ", "))"
     }
@@ -100,6 +100,34 @@ public struct DoseTimePickerOverlay: View {
             }
 
             VStack(spacing: 10) {
+                Button {
+                    withAnimation(.spring(response: 0.24, dampingFraction: 0.82)) {
+                        selection.removeAll()
+                        onChange?(selection)
+                    }
+                } label: {
+                    HStack {
+                        Text("No dose times")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.white)
+                        Spacer()
+                        Image(systemName: selection.isEmpty ? "checkmark.circle.fill" : "circle")
+                            .font(.title3)
+                            .foregroundStyle(selection.isEmpty ? .mint : .white.opacity(0.28))
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 12)
+                    .background(
+                        selection.isEmpty ? Color.mint.opacity(0.16) : Color.white.opacity(0.05),
+                        in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .stroke(selection.isEmpty ? Color.mint : Color.white.opacity(0.12), lineWidth: selection.isEmpty ? 1.5 : 1)
+                    )
+                }
+                .buttonStyle(.plain)
+
                 ForEach(DoseTime.allCases) { time in
                     doseTimeOptionRow(for: time)
                 }

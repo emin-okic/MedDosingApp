@@ -13,9 +13,11 @@ struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var medications: [Medication] = MedicationStore.load([Medication].self, key: "medications")
     @State private var doseLogs: [DoseLog] = MedicationStore.load([DoseLog].self, key: "doseLogs")
+    @State private var manualDoseEntries: [ManualDoseEntry] = MedicationStore.load([ManualDoseEntry].self, key: "manualDoseEntries")
     @State private var notificationStatus = ""
     @State private var selectedMedication: Medication?
     @State private var isShowingMedicationsList = false
+    @State private var isShowingManualDoseEntry = false
     @State private var selectedDate: Date = Calendar.current.startOfDay(for: .now)
     @State private var isShowingMonthPicker = false
     @State private var isShowingAdherenceHistory = false
@@ -31,7 +33,8 @@ struct ContentView: View {
         isShowingMonthPicker ||
         isShowingAdherenceHistory ||
         isShowingInsurancePlans ||
-        isShowingProviderFinder
+        isShowingProviderFinder ||
+        isShowingManualDoseEntry
     }
 
     private var insightRotationTrigger: String {
@@ -47,14 +50,23 @@ struct ContentView: View {
         .sorted { $0.time.sortOrder < $1.time.sortOrder }
     }
 
+    private var selectedManualDoseEntries: [ManualDoseEntry] {
+        manualDoseEntries.filter { Calendar.current.isDate($0.scheduledFor, inSameDayAs: selectedDate) }
+    }
+
+    private var selectedDoseCount: Int {
+        selectedDayDoses.count + selectedManualDoseEntries.count
+    }
+
     private var takenForSelectedDateCount: Int {
-        selectedDayDoses.filter { dose in
+        let scheduledTakenCount = selectedDayDoses.filter { dose in
             doseLogs.contains {
                 $0.medicationID == dose.medication.id &&
                 $0.doseTime == dose.time &&
                 Calendar.current.isDate($0.takenAt, inSameDayAs: selectedDate)
             }
         }.count
+        return scheduledTakenCount + selectedManualDoseEntries.filter(\.isTaken).count
     }
 
     private var adherencePercentage: Int {
@@ -141,6 +153,15 @@ struct ContentView: View {
         }
         .onChange(of: doseLogs) { _, newValue in
             MedicationStore.save(newValue, key: "doseLogs")
+        }
+        .onChange(of: manualDoseEntries) { _, newValue in
+            MedicationStore.save(newValue, key: "manualDoseEntries")
+        }
+        .sheet(isPresented: $isShowingManualDoseEntry) {
+            ManualDoseEntrySheet(scheduledFor: selectedDate, medications: medications) { entry in
+                manualDoseEntries.append(entry)
+            }
+            .preferredColorScheme(.dark)
         }
         .sheet(item: $selectedMedication) { medication in
             MedicationEditorView(
@@ -737,8 +758,8 @@ struct ContentView: View {
                     .font(.headline.weight(.bold))
                     .foregroundStyle(.white)
 
-                if selectedDayDoses.count > 4 {
-                    Text("\(selectedDayDoses.count) total")
+                if selectedDoseCount > 4 {
+                    Text("\(selectedDoseCount) total")
                         .font(.system(size: 10, weight: .bold))
                         .padding(.horizontal, 7)
                         .padding(.vertical, 2)
@@ -751,9 +772,10 @@ struct ContentView: View {
                 Text(Weekday.from(date: selectedDate).accessibilityName)
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.mint)
+
             }
 
-            if selectedDayDoses.isEmpty {
+            if selectedDoseCount == 0 {
                 VStack(spacing: 8) {
                     Image(systemName: "calendar.badge.clock")
                         .font(.title2)
@@ -761,9 +783,11 @@ struct ContentView: View {
                     Text("No doses scheduled for this day")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.white)
-                    Text("Tap Medications below to manage your schedule.")
+                    Text("Add a one-time medication entry for this day.")
                         .font(.caption)
                         .foregroundStyle(.white.opacity(0.75))
+
+                    addManualDoseButton
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -773,6 +797,11 @@ struct ContentView: View {
                         ForEach(selectedDayDoses) { dose in
                             doseRow(dose)
                         }
+                        ForEach(selectedManualDoseEntries) { entry in
+                            manualDoseRow(entry)
+                        }
+
+                        addManualDoseButton
                     }
                     .padding(.trailing, 2)
                 }
@@ -786,6 +815,23 @@ struct ContentView: View {
             RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .stroke(.white.opacity(0.08), lineWidth: 1)
         )
+    }
+
+    private var addManualDoseButton: some View {
+        Button {
+            isShowingManualDoseEntry = true
+        } label: {
+            Label("Add one-time dose", systemImage: "plus.circle.fill")
+                .font(.subheadline.weight(.bold))
+                .foregroundStyle(.mint)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 11)
+                .background(.mint.opacity(0.1), in: Capsule())
+                .overlay(Capsule().stroke(.mint.opacity(0.3), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Add one-time medication dose")
+        .accessibilityHint("Choose an existing medication and add it to this day")
     }
 
     private var scheduleSectionTitle: String {
@@ -994,6 +1040,68 @@ struct ContentView: View {
             )
         }
         .buttonStyle(.plain)
+    }
+
+    private func manualDoseRow(_ entry: ManualDoseEntry) -> some View {
+        Button {
+            toggleManualDose(entry)
+        } label: {
+            HStack(spacing: 14) {
+                ZStack {
+                    Circle()
+                        .fill(entry.isTaken ? Color.mint : Color.white.opacity(0.1))
+                        .frame(width: 30, height: 30)
+                    if entry.isTaken {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(Color(red: 0.04, green: 0.08, blue: 0.12))
+                    }
+                }
+                .accessibilityLabel(entry.isTaken ? "Mark dose as not taken" : "Mark dose as taken")
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(entry.name)
+                        .font(.callout.weight(.semibold))
+                        .foregroundStyle(entry.isTaken ? .white.opacity(0.55) : .white)
+                        .strikethrough(entry.isTaken, color: .white.opacity(0.55))
+                        .lineLimit(1)
+
+                    HStack(spacing: 5) {
+                        Image(systemName: entry.doseTime.symbol)
+                            .font(.caption2)
+                        Text("\(entry.doseTime.title) • One-time entry")
+                            .font(.caption.weight(.medium))
+                    }
+                    .foregroundStyle(.white.opacity(0.75))
+                }
+
+                Spacer(minLength: 4)
+
+                Image(systemName: "arrow.clockwise.circle")
+                    .font(.caption)
+                    .foregroundStyle(.mint.opacity(0.75))
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            .background(entry.isTaken ? .white.opacity(0.04) : .white.opacity(0.08), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .stroke(entry.isTaken ? .white.opacity(0.05) : .mint.opacity(0.24), lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(entry.name), one-time medication entry")
+        .accessibilityValue(entry.isTaken ? "Taken" : "Not taken")
+        .accessibilityHint("Double tap to toggle taken status")
+    }
+
+    private func toggleManualDose(_ entry: ManualDoseEntry) {
+        guard let index = manualDoseEntries.firstIndex(where: { $0.id == entry.id }) else { return }
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+            manualDoseEntries[index].isTaken.toggle()
+        }
     }
 
     private func toggleDose(_ dose: ScheduledDose, currentlyTaken: Bool) {
@@ -1289,6 +1397,229 @@ private struct MedicationsManagementView: View {
     }
 }
 
+// MARK: - Manual Medication Entry
+
+private struct ManualDoseEntrySheet: View {
+    @Environment(\.dismiss) private var dismiss
+
+    let scheduledFor: Date
+    let medications: [Medication]
+    let onSave: (ManualDoseEntry) -> Void
+
+    @State private var currentStep = 1
+    @State private var medicationSearchText = ""
+    @State private var selectedMedication: Medication?
+    @State private var selectedTime: DoseTime = .morning
+    @FocusState private var isNameFieldFocused: Bool
+
+    private var matchingMedications: [Medication] {
+        let query = medicationSearchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return medications }
+        return medications.filter { $0.name.localizedCaseInsensitiveContains(query) }
+    }
+
+    private var canAdvance: Bool {
+        selectedMedication != nil
+    }
+
+    var body: some View {
+        ZStack {
+            Color(red: 0.04, green: 0.08, blue: 0.12)
+                .ignoresSafeArea()
+
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Add medication entry")
+                            .font(.title3.weight(.bold))
+                            .foregroundStyle(.white)
+                        Text(scheduledFor.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()))
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(.white.opacity(0.65))
+                    }
+
+                    Spacer()
+
+                    Text("Step \(currentStep) of 2")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(.mint)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(.mint.opacity(0.14), in: Capsule())
+                }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 18)
+
+                Divider()
+                    .overlay(Color.white.opacity(0.1))
+
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 18) {
+                        if currentStep == 1 {
+                            Text("What did you take?")
+                                .font(.title2.weight(.bold))
+                                .foregroundStyle(.white)
+
+                            Text("Choose an existing medication for this one-time entry.")
+                                .font(.subheadline)
+                                .foregroundStyle(.white.opacity(0.75))
+
+                            TextField("Search medications", text: $medicationSearchText)
+                                .textFieldStyle(.plain)
+                                .font(.body)
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 16)
+                                .frame(height: 52)
+                                .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                        .stroke(isNameFieldFocused ? Color.mint : Color.white.opacity(0.12), lineWidth: isNameFieldFocused ? 1.5 : 1)
+                                )
+                                .focused($isNameFieldFocused)
+                                .onChange(of: medicationSearchText) { _, newValue in
+                                    if selectedMedication?.name != newValue {
+                                        selectedMedication = nil
+                                    }
+                                }
+
+                            if matchingMedications.isEmpty {
+                                Text("No matching medications in your list.")
+                                    .font(.caption)
+                                    .foregroundStyle(.orange)
+                            } else {
+                                VStack(spacing: 8) {
+                                    ForEach(matchingMedications) { medication in
+                                        let isSelected = selectedMedication?.id == medication.id
+                                        Button {
+                                            selectedMedication = medication
+                                            medicationSearchText = medication.name
+                                            isNameFieldFocused = false
+                                        } label: {
+                                            HStack {
+                                                Text(medication.name)
+                                                    .font(.subheadline.weight(.semibold))
+                                                    .foregroundStyle(.white)
+                                                Spacer()
+                                                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                                                    .foregroundStyle(isSelected ? .mint : .white.opacity(0.28))
+                                            }
+                                            .padding(.horizontal, 14)
+                                            .padding(.vertical, 12)
+                                            .background(isSelected ? Color.mint.opacity(0.16) : Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                            .overlay(
+                                                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                                    .stroke(isSelected ? Color.mint : Color.white.opacity(0.12), lineWidth: isSelected ? 1.5 : 1)
+                                            )
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                }
+                            }
+                        } else {
+                            Text("When did you take it?")
+                                .font(.title2.weight(.bold))
+                                .foregroundStyle(.white)
+
+                            Text("Choose the closest time of day for your record.")
+                                .font(.subheadline)
+                                .foregroundStyle(.white.opacity(0.75))
+
+                            VStack(spacing: 10) {
+                                ForEach(DoseTime.allCases) { time in
+                                    let isSelected = selectedTime == time
+                                    Button {
+                                        selectedTime = time
+                                    } label: {
+                                        HStack(spacing: 12) {
+                                            Image(systemName: time.symbol)
+                                                .font(.subheadline.weight(.semibold))
+                                                .foregroundStyle(isSelected ? Color(red: 0.04, green: 0.08, blue: 0.12) : .white.opacity(0.75))
+                                                .frame(width: 38, height: 38)
+                                                .background(isSelected ? Color.mint : Color.white.opacity(0.09), in: Circle())
+
+                                            VStack(alignment: .leading, spacing: 2) {
+                                                Text(time.title)
+                                                    .font(.subheadline.weight(.bold))
+                                                    .foregroundStyle(.white)
+                                                Text(time.displayTime)
+                                                    .font(.caption)
+                                                    .foregroundStyle(isSelected ? .mint.opacity(0.9) : .white.opacity(0.6))
+                                            }
+
+                                            Spacer()
+
+                                            Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                                                .font(.title3)
+                                                .foregroundStyle(isSelected ? .mint : .white.opacity(0.28))
+                                        }
+                                        .padding(.horizontal, 14)
+                                        .padding(.vertical, 12)
+                                        .background(isSelected ? Color.mint.opacity(0.16) : Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                                .stroke(isSelected ? Color.mint : Color.white.opacity(0.12), lineWidth: isSelected ? 1.5 : 1)
+                                        )
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel("\(time.title), \(time.displayTime)")
+                                    .accessibilityValue(isSelected ? "Selected" : "Not selected")
+                                }
+                            }
+                        }
+                    }
+                    .padding(20)
+                }
+
+                VStack(spacing: 10) {
+                    if currentStep == 2 {
+                        Text("\(selectedMedication?.name ?? "Medication") • One-time entry")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(.white.opacity(0.6))
+                            .lineLimit(1)
+                    }
+
+                    Button {
+                        if currentStep == 1 {
+                            isNameFieldFocused = false
+                            withAnimation(.easeInOut(duration: 0.22)) {
+                                currentStep = 2
+                            }
+                        } else {
+                            guard let selectedMedication else { return }
+                            onSave(
+                                ManualDoseEntry(
+                                    id: UUID(),
+                                    name: selectedMedication.name,
+                                    doseTime: selectedTime,
+                                    scheduledFor: Calendar.current.startOfDay(for: scheduledFor),
+                                    isTaken: false
+                                )
+                            )
+                            dismiss()
+                        }
+                    } label: {
+                        Text(currentStep == 1 ? "Next" : "Add to daily doses")
+                            .font(.body.weight(.bold))
+                            .foregroundStyle((currentStep == 1 && !canAdvance) ? .white.opacity(0.45) : Color(red: 0.04, green: 0.08, blue: 0.12))
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 54)
+                            .background((currentStep == 1 && !canAdvance) ? Color.white.opacity(0.12) : Color.mint, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(currentStep == 1 && !canAdvance)
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 16)
+            }
+        }
+        .tint(.mint)
+        .preferredColorScheme(.dark)
+        .onAppear {
+            isNameFieldFocused = true
+        }
+    }
+}
+
 // MARK: - Add Medication Sheet
 
 private struct AddMedicationSheet: View {
@@ -1343,7 +1674,7 @@ private struct AddMedicationSheet: View {
     }
 
     private var canSave: Bool {
-        !trimmedName.isEmpty && !selectedDays.isEmpty && !selectedTimes.isEmpty
+        !trimmedName.isEmpty
     }
 
     private var matchedDrug: PrescriptionDrug? {
@@ -1381,7 +1712,7 @@ private struct AddMedicationSheet: View {
         let weekdays: Set<Weekday> = [.monday, .tuesday, .wednesday, .thursday, .friday]
         let weekends: Set<Weekday> = [.saturday, .sunday]
         if selectedDays.isEmpty {
-            return "Select days"
+            return "Not scheduled"
         } else if selectedDays.count == Weekday.allCases.count {
             return "Every day"
         } else if selectedDays == weekdays {
@@ -1509,9 +1840,7 @@ private struct AddMedicationSheet: View {
                 title: "Time of day to take dose",
                 subtitle: "Select all that apply"
             ) { updated in
-                if !updated.isEmpty {
-                    selectedFrequency = min(updated.count, 3)
-                }
+                selectedFrequency = min(updated.count, 3)
             }
 
         case .daysOfWeek:
@@ -2142,9 +2471,7 @@ private struct MedicationEditorView: View {
     }
 
     private var canSave: Bool {
-        !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
-        !selectedTimes.isEmpty &&
-        !selectedDays.isEmpty
+        !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     var body: some View {
@@ -2168,8 +2495,11 @@ private struct MedicationEditorView: View {
 
                         RefillDatePickerSection(nextRefillDate: $nextRefillDate)
 
-                        MedicationScheduleEditor(selectedTimes: $selectedTimes)
                         MedicationDaysEditor(selectedDays: $selectedDays)
+
+                        if !selectedDays.isEmpty {
+                            MedicationScheduleEditor(selectedTimes: $selectedTimes)
+                        }
 
                         Button(role: .destructive) {
                             isShowingDeleteConfirmation = true
@@ -2541,7 +2871,7 @@ private struct MedicationScheduleEditor: View {
                 .font(.headline.weight(.bold))
                 .foregroundStyle(.white)
 
-            Text("Choose when you take this medication.")
+            Text("Choose when you take this medication, or mark it as not scheduled.")
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(.white.opacity(0.85))
 
@@ -2573,6 +2903,7 @@ private struct MedicationScheduleEditor: View {
                     .accessibilityValue(selectedTimes.contains(time) ? "Selected" : "Not selected")
                 }
             }
+
         }
         .padding(18)
         .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
@@ -2580,7 +2911,6 @@ private struct MedicationScheduleEditor: View {
 
     private func toggle(_ time: DoseTime) {
         if selectedTimes.contains(time) {
-            guard selectedTimes.count > 1 else { return }
             selectedTimes.remove(time)
         } else {
             selectedTimes.insert(time)
@@ -2597,7 +2927,7 @@ private struct MedicationDaysEditor: View {
                 .font(.headline.weight(.bold))
                 .foregroundStyle(.white)
 
-            Text("Select which days to take this medication.")
+            Text("Choose the days to take this medication, or mark it as not scheduled.")
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(.white.opacity(0.85))
 
@@ -2619,6 +2949,7 @@ private struct MedicationDaysEditor: View {
                     .accessibilityValue(selectedDays.contains(day) ? "Selected" : "Not selected")
                 }
             }
+
         }
         .padding(18)
         .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
@@ -2626,7 +2957,6 @@ private struct MedicationDaysEditor: View {
 
     private func toggle(_ day: Weekday) {
         if selectedDays.contains(day) {
-            guard selectedDays.count > 1 else { return }
             selectedDays.remove(day)
         } else {
             selectedDays.insert(day)
@@ -2743,11 +3073,14 @@ struct Medication: Identifiable, Codable, Equatable, Hashable {
     }
 
     var frequencyLabel: String {
-        "\(times.count)x daily"
+        times.isEmpty ? "Not scheduled" : "\(times.count)x daily"
     }
 
     var daysLabel: String {
-        days.count == Weekday.allCases.count ? "Every day" : days.sorted { $0.calendarValue < $1.calendarValue }.map(\.shortName).joined(separator: " · ")
+        if days.isEmpty {
+            return "Not scheduled"
+        }
+        return days.count == Weekday.allCases.count ? "Every day" : days.sorted { $0.calendarValue < $1.calendarValue }.map(\.shortName).joined(separator: " · ")
     }
 
     var formattedMonthlyCost: String {
@@ -2757,6 +3090,14 @@ struct Medication: Identifiable, Codable, Equatable, Hashable {
     var isACAPreventive: Bool {
         ACAPreventiveDatabase.isACAPreventive(name: name)
     }
+}
+
+struct ManualDoseEntry: Identifiable, Codable, Equatable {
+    let id: UUID
+    var name: String
+    var doseTime: DoseTime
+    var scheduledFor: Date
+    var isTaken: Bool
 }
 
 struct DoseLog: Identifiable, Codable, Equatable {
