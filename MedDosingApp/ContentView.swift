@@ -2164,8 +2164,11 @@ private struct MedicationEditorView: View {
 
                         RefillDatePickerSection(nextRefillDate: $nextRefillDate)
 
-                        MedicationScheduleEditor(selectedTimes: $selectedTimes)
                         MedicationDaysEditor(selectedDays: $selectedDays)
+
+                        if !selectedDays.isEmpty {
+                            MedicationScheduleEditor(selectedTimes: $selectedTimes)
+                        }
 
                         Button(role: .destructive) {
                             isShowingDeleteConfirmation = true
