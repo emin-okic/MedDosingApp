@@ -1343,7 +1343,7 @@ private struct AddMedicationSheet: View {
     }
 
     private var canSave: Bool {
-        !trimmedName.isEmpty && !selectedDays.isEmpty && !selectedTimes.isEmpty
+        !trimmedName.isEmpty
     }
 
     private var matchedDrug: PrescriptionDrug? {
@@ -1381,7 +1381,7 @@ private struct AddMedicationSheet: View {
         let weekdays: Set<Weekday> = [.monday, .tuesday, .wednesday, .thursday, .friday]
         let weekends: Set<Weekday> = [.saturday, .sunday]
         if selectedDays.isEmpty {
-            return "Select days"
+            return "Not scheduled"
         } else if selectedDays.count == Weekday.allCases.count {
             return "Every day"
         } else if selectedDays == weekdays {
@@ -1509,9 +1509,7 @@ private struct AddMedicationSheet: View {
                 title: "Time of day to take dose",
                 subtitle: "Select all that apply"
             ) { updated in
-                if !updated.isEmpty {
-                    selectedFrequency = min(updated.count, 3)
-                }
+                selectedFrequency = min(updated.count, 3)
             }
 
         case .daysOfWeek:
@@ -2142,9 +2140,7 @@ private struct MedicationEditorView: View {
     }
 
     private var canSave: Bool {
-        !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
-        !selectedTimes.isEmpty &&
-        !selectedDays.isEmpty
+        !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     var body: some View {
@@ -2541,7 +2537,7 @@ private struct MedicationScheduleEditor: View {
                 .font(.headline.weight(.bold))
                 .foregroundStyle(.white)
 
-            Text("Choose when you take this medication.")
+            Text("Choose when you take this medication, or mark it as not scheduled.")
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(.white.opacity(0.85))
 
@@ -2573,6 +2569,7 @@ private struct MedicationScheduleEditor: View {
                     .accessibilityValue(selectedTimes.contains(time) ? "Selected" : "Not selected")
                 }
             }
+
         }
         .padding(18)
         .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
@@ -2580,7 +2577,6 @@ private struct MedicationScheduleEditor: View {
 
     private func toggle(_ time: DoseTime) {
         if selectedTimes.contains(time) {
-            guard selectedTimes.count > 1 else { return }
             selectedTimes.remove(time)
         } else {
             selectedTimes.insert(time)
@@ -2597,7 +2593,7 @@ private struct MedicationDaysEditor: View {
                 .font(.headline.weight(.bold))
                 .foregroundStyle(.white)
 
-            Text("Select which days to take this medication.")
+            Text("Choose the days to take this medication, or mark it as not scheduled.")
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(.white.opacity(0.85))
 
@@ -2619,6 +2615,7 @@ private struct MedicationDaysEditor: View {
                     .accessibilityValue(selectedDays.contains(day) ? "Selected" : "Not selected")
                 }
             }
+
         }
         .padding(18)
         .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
@@ -2626,7 +2623,6 @@ private struct MedicationDaysEditor: View {
 
     private func toggle(_ day: Weekday) {
         if selectedDays.contains(day) {
-            guard selectedDays.count > 1 else { return }
             selectedDays.remove(day)
         } else {
             selectedDays.insert(day)
@@ -2743,11 +2739,14 @@ struct Medication: Identifiable, Codable, Equatable, Hashable {
     }
 
     var frequencyLabel: String {
-        "\(times.count)x daily"
+        times.isEmpty ? "Not scheduled" : "\(times.count)x daily"
     }
 
     var daysLabel: String {
-        days.count == Weekday.allCases.count ? "Every day" : days.sorted { $0.calendarValue < $1.calendarValue }.map(\.shortName).joined(separator: " · ")
+        if days.isEmpty {
+            return "Not scheduled"
+        }
+        return days.count == Weekday.allCases.count ? "Every day" : days.sorted { $0.calendarValue < $1.calendarValue }.map(\.shortName).joined(separator: " · ")
     }
 
     var formattedMonthlyCost: String {

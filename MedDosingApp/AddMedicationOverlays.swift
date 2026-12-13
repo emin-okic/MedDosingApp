@@ -489,6 +489,9 @@ struct WeekdayPickerOverlay: View {
         ) {
             VStack(alignment: .leading, spacing: 14) {
                 VStack(spacing: 8) {
+                    presetRow(title: "No days", isSelected: selectedDays.isEmpty) {
+                        selectedDays = []
+                    }
                     presetRow(title: "Every day", isSelected: selectedDays.count == Weekday.allCases.count) {
                         selectedDays = Set(Weekday.allCases)
                     }
